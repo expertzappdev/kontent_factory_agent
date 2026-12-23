@@ -71,14 +71,14 @@ test('from brand to 3 posts: right platforms, own prompts, settings from the sna
     assert.ok(posts[0].caption.normalize('NFKC').startsWith(HOOKS[1]));
 });
 
-test('Claude Sonnet 5.6 writes; when Merge does not have it, OpenRouter is asked', async () => {
+test('Claude Sonnet 5.5 writes; when Merge does not have it, OpenRouter is asked', async () => {
     world.ai = answers({ post: (call) => {
         if (call.provider === 'merge') throw Object.assign(new Error('The model does not exist'), { status: 404 });
         return goodPost(call);
     } });
     const [post] = await writePosts(threePosts.slice(0, 1), plan);
     assert.equal(post.quality, 'ok');
-    assert.deepEqual(calls('post').map(({ provider, model }) => [provider, model]), [['merge', 'anthropic/claude-sonnet-5-6'], ['openrouter', 'anthropic/claude-sonnet-5.6']]);
+    assert.deepEqual(calls('post').map(({ provider, model }) => [provider, model]), [['merge', 'anthropic/claude-sonnet-5-5'], ['openrouter', 'anthropic/claude-sonnet-5.5']]);
 });
 
 test('one platform for all 3 posts gives 3 different hooks', async () => {

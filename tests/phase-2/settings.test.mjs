@@ -36,7 +36,7 @@ test('settings go from the KontentGro database into the snapshot, and its own co
         const ours = ourSettings({ ...settings, env: { LLM_PROVIDER: 'merge', IMAGE_DEFAULT_MODEL: 'flux' } }, 'local');
         assert.deepEqual(ours.env, { LLM_PROVIDER: 'merge' });
         assert.equal(ourSettings({ ...settings, env: { IMAGE_DEFAULT_MODEL: 'gpt' } }, 'production').env.IMAGE_DEFAULT_MODEL, 'gpt');
-        assert.deepEqual(ours.tables.system_lookups.map(({ name, value }) => [name, value]), [['regeneration_limit', '2'], ['writer_model_master', 'anthropic/claude-sonnet-5.6'], ['humanizer_model_master', 'anthropic/claude-sonnet-5.6']]);
+        assert.deepEqual(ours.tables.system_lookups.map(({ name, value }) => [name, value]), [['regeneration_limit', '2'], ['writer_model_master', 'anthropic/claude-sonnet-5.5'], ['humanizer_model_master', 'anthropic/claude-sonnet-5.5']]);
 
         const before = config.tables;
         config.tables = settings.tables;

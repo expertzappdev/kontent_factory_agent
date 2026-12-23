@@ -35,7 +35,7 @@ node --env-file=<KontentGro env file> scripts/core-snapshot.mjs production
 
 The saved copy now comes from a developer's KontentGro database (`"source": "local"`), so take it from production before launch.
 
-One setting is ours: Claude Sonnet 5.6 writes and polishes the posts, whatever KontentGro uses. It is `WRITER` in the script, so it stays after every snapshot. A new model also needs its Merge name in `src/core/lib/ai/engine/providers.js`. When Merge does not have the model, the app asks OpenRouter.
+One setting is ours: Claude Sonnet 5.5, the latest Sonnet that Merge offers, writes and polishes the posts, whatever KontentGro uses. It is `WRITER` in the script, so it stays after every snapshot. A new model also needs its Merge name in `src/core/lib/ai/engine/providers.js`. OpenRouter is the backup only when `OPENROUTER_API_KEY` is filled in; without it, Merge is tried again.
 
 ## Check a brand by hand
 

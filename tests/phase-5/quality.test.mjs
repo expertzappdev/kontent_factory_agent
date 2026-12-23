@@ -46,7 +46,7 @@ test('the comparison page hides which side is which, and the key tells', async (
 test('cost: known prices are used and an unknown cost is never zero', async () => {
     const call = { message: 'AI call', status: 'success', prompt_tokens: 1000, completion_tokens: 100 };
     assert.equal(costOf({ ...call, model: 'gpt-4o' }), 0.0035);
-    for (const model of ['anthropic/claude-sonnet-5-6', 'anthropic/claude-sonnet-5.6']) assert.equal(costOf({ ...call, model }), 0.003);
+    for (const model of ['anthropic/claude-sonnet-5-5', 'anthropic/claude-sonnet-5.5']) assert.equal(costOf({ ...call, model }), 0.003);
     assert.equal(costOf({ ...call, model: 'new-model' }), null);
     assert.equal(costOf({ message: 'Image made', cost: 0.05 }), 0.05);
     const write = console.info;

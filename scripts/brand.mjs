@@ -12,7 +12,7 @@ if (!address) {
     console.error('Usage: npm run brand -- https://example.com');
     process.exit(2);
 }
-const missing = ['MERGE_API_KEY', 'OPENROUTER_API_KEY', 'TAVILY_API_KEY'].filter((name) => !process.env[name]);
+const missing = ['MERGE_API_KEY', 'TAVILY_API_KEY'].filter((name) => !process.env[name]);
 if (missing.length) {
     console.error(`Fill these in .env.local first: ${missing.join(', ')}`);
     process.exit(2);

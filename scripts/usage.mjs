@@ -2,14 +2,14 @@
 import { saveFile } from '@/lib/storage.server';
 
 // US dollars per 1 million tokens, from the providers' price lists.
-const PRICES = { 'gpt-4o': [2.5, 10], 'gpt-4o-mini': [0.15, 0.6], 'claude-sonnet-5-6': [2, 10] };
+const PRICES = { 'gpt-4o': [2.5, 10], 'gpt-4o-mini': [0.15, 0.6], 'claude-sonnet-5-5': [2, 10] };
 
 /** The cost of a call, or null when it is not known. An unknown cost must never look like a free call. */
 export function costOf({ message, status, cost, cost_estimate, model, prompt_tokens, completion_tokens }) {
     if (message === 'Image made') return cost;
     if (status !== 'success') return null;
     if (Number.isFinite(cost_estimate)) return cost_estimate;
-    const price = PRICES[model?.replace(/^\w+\//, '').replace('sonnet-5.6', 'sonnet-5-6')];
+    const price = PRICES[model?.replace(/^\w+\//, '').replace('sonnet-5.5', 'sonnet-5-5')];
     return price ? (prompt_tokens * price[0] + completion_tokens * price[1]) / 1e6 : null;
 }
 

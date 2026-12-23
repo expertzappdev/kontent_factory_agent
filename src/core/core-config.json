@@ -30,12 +30,12 @@
       {
         "type": "system_config",
         "name": "writer_model_master",
-        "value": "anthropic/claude-sonnet-5.6"
+        "value": "anthropic/claude-sonnet-5.5"
       },
       {
         "type": "system_config",
         "name": "humanizer_model_master",
-        "value": "anthropic/claude-sonnet-5.6"
+        "value": "anthropic/claude-sonnet-5.5"
       }
     ],
     "ai_settings": [],

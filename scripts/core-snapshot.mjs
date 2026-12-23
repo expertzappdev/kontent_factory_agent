@@ -17,8 +17,8 @@ const QUERIES = {
     creative_styles: 'SELECT name, prompt_logic FROM creative_styles',
     ai_detection_flags: 'SELECT pattern, reason, active FROM ai_detection_flags WHERE active = 1',
 };
-// Our own choice, kept in every snapshot: the latest Claude Sonnet writes, whatever KontentGro uses.
-const WRITER = 'anthropic/claude-sonnet-5.6';
+// Our own choice, kept in every snapshot: the latest Claude Sonnet that Merge offers writes, whatever KontentGro uses.
+const WRITER = 'anthropic/claude-sonnet-5.5';
 const ENV = ['LLM_PROVIDER', 'IMAGE_DEFAULT_MODEL', 'IMAGE_DEFAULT_QUALITY', 'IMAGE_DEFAULT_STYLE', 'IMAGE_REVIEW_ENABLED', 'IMAGE_REVIEW_MODEL'];
 const SECRET = /EAA[A-Za-z0-9]{30,}|\b(?:sk|ntn|tvly|secret)[-_][A-Za-z0-9_-]{20,}|"[^"]*(?:api_?key|password|secret|access_?token)[^"]*"\s*:/i;
 

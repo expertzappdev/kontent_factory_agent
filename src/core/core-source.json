@@ -2,7 +2,7 @@
   "commit": "e64b28e",
   "note": "same: a copy, only '@/' became '@/core/'. changed: edited copy. replaced: written here in place of a KontentGro file.",
   "files": {
-    "lib/ai/engine/providers.js": { "how": "changed", "why": "Knows Claude Sonnet 5.6, our writer." },
+    "lib/ai/engine/providers.js": { "how": "changed", "why": "Knows Claude Sonnet 5.5, our writer. The other provider is a backup only when it has a key." },
     "lib/ai/engine/config_v2.js": { "how": "same" },
     "lib/ai/engine/rules/index_v2.js": { "how": "same" },
     "lib/ai/engine_v2.js": { "how": "same" },

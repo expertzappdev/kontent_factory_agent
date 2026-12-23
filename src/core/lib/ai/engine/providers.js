@@ -38,7 +38,7 @@ const MODEL_ID_MAP = {
     'openai/o1':             'o1',
     'openai/o1-mini':       'o1-mini',
     // Anthropic models: Merge uses hyphens + date suffix.
-    'anthropic/claude-sonnet-5.6':          'anthropic/claude-sonnet-5-6',
+    'anthropic/claude-sonnet-5.5':          'anthropic/claude-sonnet-5-5',
     'anthropic/claude-sonnet-4.5':          'anthropic/claude-sonnet-4-5-20250929',
     'anthropic/claude-3.5-sonnet':          'anthropic/claude-sonnet-4-5-20250929',
     'anthropic/claude-3.7-sonnet':          'anthropic/claude-sonnet-4-5-20250929',
@@ -76,10 +76,10 @@ export function hasExplicitModelMapping(canonicalModelId, providerKey) {
   return Object.prototype.hasOwnProperty.call(providerMap, canonicalModelId);
 }
 
-// Resolve primary from env; the other built-in becomes automatic secondary.
+// Resolve primary from env; the other built-in becomes automatic secondary when it has a key. Without one, the primary is tried again.
 const PRIMARY_PROVIDER_KEY = (process.env.LLM_PROVIDER || 'merge').toLowerCase();
-const ALL_BUILTIN_KEYS = ['merge', 'openrouter'];
-const SECONDARY_PROVIDER_KEY = ALL_BUILTIN_KEYS.find(k => k !== PRIMARY_PROVIDER_KEY) || 'openrouter';
+const BUILTIN_API_KEYS = { merge: process.env.MERGE_API_KEY, openrouter: process.env.OPENROUTER_API_KEY };
+const SECONDARY_PROVIDER_KEY = Object.keys(BUILTIN_API_KEYS).find(k => k !== PRIMARY_PROVIDER_KEY && BUILTIN_API_KEYS[k]) || PRIMARY_PROVIDER_KEY;
 
 if (process.env.NODE_ENV === 'development') {
   logger.info(`[Providers] Primary: ${PRIMARY_PROVIDER_KEY} | Secondary (fallback): ${SECONDARY_PROVIDER_KEY}`);
