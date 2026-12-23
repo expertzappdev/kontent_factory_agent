@@ -5,7 +5,7 @@ import { beforeEach } from 'node:test';
 import { pool, say } from './bot.mjs';
 
 export const BASE = 'https://go.example';
-Object.assign(process.env, { PUBLIC_BASE_URL: BASE, LAUNCH_COOKIE_SECRET: 'a'.repeat(64), TOKEN_ENCRYPTION_KEY: 'b'.repeat(64), LINKEDIN_CLIENT_ID: 'client', LINKEDIN_CLIENT_SECRET: 'hidden' });
+Object.assign(process.env, { PUBLIC_BASE_URL: BASE, LAUNCH_COOKIE_SECRET: 'a'.repeat(64), TOKEN_ENCRYPTION_KEY: 'b'.repeat(64), LINKEDIN_CLIENT_ID: 'client', LINKEDIN_CLIENT_SECRET: 'hidden', META_APP_ID: 'meta-app', META_APP_SECRET: 'meta-hidden' });
 export { pool, say };
 export const { publishCampaign, publishDue } = await import('@/lib/publish/publish.server');
 export const { createLaunchLink } = await import('@/lib/launch/link.server');
@@ -17,6 +17,10 @@ export const { GET: callbackRoute } = await import('@/app/api/linkedin/callback/
 export const { POST: scheduleRoute } = await import('@/app/api/launch/schedule/route');
 const { saveSchedule } = await import('@/lib/launch/save-schedule.server');
 const { findLead } = await import('@/lib/launch/session.server');
+export const { GET: metaConnectRoute } = await import('@/app/api/meta/connect/route');
+export const { GET: metaCallbackRoute } = await import('@/app/api/meta/callback/route');
+export const { POST: pageRoute } = await import('@/app/api/meta/page/route');
+export const { GET: mediaRoute } = await import('@/app/media/[link]/route');
 export const { GET: previewRoute } = await import('@/app/api/launch/preview/[idx]/route');
 
 beforeEach(() => { process.env.LAUNCH_AGENT_ENABLED = 'true'; });
@@ -27,13 +31,13 @@ export const draft = (idx, platform, more = {}) => ({ idx, platform, hook: `Hook
 
 let count = 0;
 /** A lead at `preview_sent` with posts for `platforms`. The files exist and hold the lead's own name. */
-export async function readyLead({ platforms = ['LinkedIn', 'LinkedIn', 'LinkedIn'], posts, ageDays = 0, lastMessage = 0 } = {}) {
+export async function readyLead({ platforms = ['LinkedIn', 'LinkedIn', 'LinkedIn'], posts, ageDays = 0, lastMessage = 0, image } = {}) {
     count += 1;
     const id = crypto.randomUUID();
     const waId = `9198000${String(count).padStart(5, '0')}`;
     const list = posts || platforms.map((platform, index) => draft(index + 1, platform));
     for (const post of list) {
-        post.image_path = await saveFile(id, `post-${post.idx}.png`, Buffer.from(`image ${post.idx} of ${id}`));
+        post.image_path = await saveFile(id, `post-${post.idx}.png`, image || Buffer.from(`image ${post.idx} of ${id}`));
         post.preview_path = await saveFile(id, `preview-${post.idx}.jpg`, Buffer.from(`preview ${post.idx} of ${id}`));
     }
     const mix = Object.entries(Object.groupBy(list, ({ platform }) => platform)).map(([platform, { length }]) => ({ platform, count: length }));
@@ -69,6 +73,12 @@ export async function connectedLead(options) {
     assert.equal(await connect(cookie), `${BASE}/launch?notice=linkedin_connected`);
     return { ...lead, cookie };
 }
+/** The whole Meta login. Returns where the lead ends up. */
+export async function connectMeta(cookie, answer = 'code=good') {
+    const login = new URL(where(await metaConnectRoute(request('/api/meta/connect', { cookie }))));
+    return where(await metaCallbackRoute(request(`/api/meta/callback?${answer}&state=${encodeURIComponent(login.searchParams.get('state'))}`, { cookie })));
+}
+export const pickPage = async (cookie, page, origin = BASE) => pageRoute(request('/api/meta/page', { method: 'POST', cookie, origin, body: new URLSearchParams({ page }) }));
 /** The Schedule button: `times` is { idx: time }, null for now. In the app the route does this and then starts publishing. */
 export async function schedule({ cookie }, times) {
     await saveSchedule(await findLead(cookie.split('=')[1]), Object.entries(times).map(([idx, at]) => ({ idx: Number(idx), at })));

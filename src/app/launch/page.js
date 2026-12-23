@@ -1,7 +1,6 @@
-import Image from 'next/image';
 import { cookies } from 'next/headers';
-import mark from '@/assets/kontentgro-mark.png';
 import LaunchPanel from '@/app/launch/launch-panel';
+import { Message, Shell } from '@/app/launch/shell';
 import { isLinkValid } from '@/lib/launch/link.server';
 import { COOKIE, findLead } from '@/lib/launch/session.server';
 import { postText } from '@/lib/publish/post-text';
@@ -11,16 +10,14 @@ const NOTICES = {
     linkedin_connected: { ok: true, text: 'LinkedIn is connected. Now check the times below.' },
     linkedin_cancelled: { text: 'LinkedIn was not connected. You can try again.' },
     linkedin_failed: { text: "We couldn't connect LinkedIn. Please try again." },
+    meta_connected: { ok: true, text: 'Your account is connected. Now check the times below.' },
+    meta_partial: { text: 'One account is connected. For the other one, connect again and leave every permission switched on.' },
+    meta_cancelled: { text: 'Your account was not connected. You can try again.' },
+    meta_failed: { text: "We couldn't connect your account. Please try again." },
+    meta_permission: { text: "We didn't get permission to post. Please connect again and leave every permission switched on." },
+    meta_no_page: { text: 'We found no Facebook Page that you can post to. Connect again and choose your Page in the Facebook window.' },
+    instagram_missing: { text: 'We found no Instagram account linked to your Page. Link your Instagram Business or Creator account to a Facebook Page, then connect again.' },
 };
-
-function Message({ title, children }) {
-    return (
-        <section className="card">
-            <h1>{title}</h1>
-            {children}
-        </section>
-    );
-}
 
 function NewLink() {
     const number = process.env.WHATSAPP_PUBLIC_NUMBER;
@@ -57,7 +54,7 @@ async function content(token, notice) {
         <>
             <h1>{lead.name ? `Posts for ${lead.name}` : 'Your posts'}</h1>
             {Object.hasOwn(NOTICES, notice) && <p className={NOTICES[notice].ok ? 'notice ok' : 'notice'} role="status">{NOTICES[notice].text}</p>}
-            <LaunchPanel posts={posts} platforms={[...new Set(lead.platforms)]} connected={lead.connected} email={lead.email} now={new Date().getTime()} until={lead.until.getTime()} />
+            <LaunchPanel posts={posts} platforms={[...new Set(lead.platforms)]} accounts={lead.accounts} now={new Date().getTime()} until={lead.until.getTime()} />
         </>
     );
 }
@@ -65,9 +62,6 @@ async function content(token, notice) {
 export default async function LaunchPage({ searchParams }) {
     const { t, notice } = await searchParams;
     return (
-        <main>
-            <header><Image src={mark} alt="KontentGro" height={32} width={67} priority /></header>
-            {await content(t, typeof notice === 'string' ? notice : '')}
-        </main>
+        <Shell>{await content(t, typeof notice === 'string' ? notice : '')}</Shell>
     );
 }

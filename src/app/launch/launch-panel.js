@@ -6,7 +6,6 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { openPosts, suggestTime } from '@/lib/launch/schedule';
 
 const POLL_MS = 4000;
-const AVAILABLE = ['LinkedIn'];
 const never = () => () => {};
 const two = (number) => String(number).padStart(2, '0');
 /** A time as the browser's date and time field wants it, in the lead's own time zone. */
@@ -16,12 +15,18 @@ const toField = (time) => {
 };
 const toText = (time) => new Date(time).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-function Account({ platform, connected, email }) {
-    if (!AVAILABLE.includes(platform)) return <li><span>{platform}</span><span className="muted">Not available yet</span></li>;
+/** Logins: LinkedIn has its own, Facebook and Instagram share one. */
+const LOGINS = [{ covers: ['LinkedIn'], href: '/api/linkedin/connect' }, { covers: ['Instagram', 'Facebook'], href: '/api/meta/connect' }];
+
+function Login({ platforms, href, accounts }) {
+    const open = platforms.filter((platform) => accounts[platform] === undefined);
     return (
         <li>
-            <span>LinkedIn{connected && <span className="muted"> {email || 'connected'}</span>}</span>
-            <a className={connected ? 'link' : 'button small'} href="/api/linkedin/connect">{connected ? 'Change account' : 'Connect LinkedIn'}</a>
+            {platforms.map((platform) => (
+                <p key={platform}>{platform} <span className="muted">{accounts[platform] === undefined ? 'not connected' : accounts[platform] || 'connected'}</span></p>
+            ))}
+            {open.includes('Instagram') && <p className="muted">Instagram needs a Business or Creator account linked to a Facebook Page.</p>}
+            <a className={open.length ? 'button small' : ''} href={href}>{open.length ? `Connect ${open.join(' & ')}` : 'Change account'}</a>
         </li>
     );
 }
@@ -39,13 +44,14 @@ function Status({ post, isOpen, isFirst, value, onChange, limits }) {
             </label>
         );
     }
-    if (post.status === 'draft') return <p className="muted">{AVAILABLE.includes(post.platform) ? `Connect ${post.platform} to choose a time.` : `Posting to ${post.platform} is not available yet.`}</p>;
+    if (post.status === 'draft') return <p className="muted">Connect {post.platform} to choose a time.</p>;
     return <p className="busy">Being published now…</p>;
 }
 
 /** The lead's posts, accounts and times. Everything about time waits for the browser, because only it knows the time zone. */
-export default function LaunchPanel({ posts, platforms, connected, email, now, until }) {
+export default function LaunchPanel({ posts, platforms, accounts, now, until }) {
     const router = useRouter();
+    const connected = Object.keys(accounts);
     const inBrowser = useSyncExternalStore(never, () => true, () => false);
     const [chosen, setChosen] = useState({});
     const [state, setState] = useState({});
@@ -90,7 +96,8 @@ export default function LaunchPanel({ posts, platforms, connected, email, now, u
             <section className="card">
                 <h2>Your accounts</h2>
                 <ul className="accounts">
-                    {platforms.map((platform) => <Account key={platform} platform={platform} connected={connected.includes(platform)} email={email} />)}
+                    {LOGINS.map(({ covers, href }) => ({ href, chosen: platforms.filter((platform) => covers.includes(platform)) })).filter(({ chosen }) => chosen.length)
+                        .map(({ href, chosen }) => <Login key={href} platforms={chosen} href={href} accounts={accounts} />)}
                 </ul>
             </section>
             {posts.map((post) => {

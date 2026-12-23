@@ -67,13 +67,15 @@ A crontab on the server must call this every 5 minutes. It publishes the posts t
 */5 * * * * curl -fsS -X POST -H "Authorization: Bearer <CRON_SECRET>" https://<app>/api/cron/tick
 ```
 
-## The posting page and LinkedIn
+## The posting page
 
 [Post now] on WhatsApp, or the word "link", gives a link to `/launch` that works once, for 15 minutes. The Continue button swaps it for a signed cookie that lasts until the trial ends, 7 days after the lead's first message. Every page and route gets its lead from that cookie only (`src/lib/launch/session.server.js`).
 
-`src/lib/launch/schedule.js` holds the rules for posting times. `src/lib/publish/publish.server.js` sends due posts. It marks a post as `publishing` first, and only the run whose save succeeds sends it. When LinkedIn's answer is lost, or the server stops halfway, the post becomes `needs_check` and is never sent again, because it may already be live. Look at the lead's profile and the log then.
+`src/lib/launch/schedule.js` holds the rules for posting times. `src/lib/publish/publish.server.js` sends due posts. It marks a post as `publishing` first, and only the run whose save succeeds sends it. When the platform's answer is lost, or the server stops halfway, the post becomes `needs_check` and is never sent again, because it may already be live. Look at the lead's profile and the log then.
 
-To try a real login locally, set `PUBLIC_BASE_URL=http://localhost:3000` and add `http://localhost:3000/api/linkedin/callback` to the LinkedIn app.
+`src/lib/publish/platforms.server.js` says how each platform posts. Facebook and Instagram share one login (`src/lib/meta/`), which asks only for the platforms the lead chose. With several Facebook Pages the lead chooses one on `/launch/pages`. Facebook gets the image with the post. Instagram fetches it itself, so it gets a signed link to a JPEG that ends after an hour (`/media/...`).
+
+To try a real login locally, set `PUBLIC_BASE_URL=http://localhost:3000` and add `http://localhost:3000/api/linkedin/callback` to the LinkedIn app, and `http://localhost:3000/api/meta/callback` to the Meta app. Posting to Instagram needs a public https address, for example a tunnel. Until Meta's App Review is done, only people with a role in the Meta app can connect.
 
 ## Links for each way in
 

@@ -1,6 +1,7 @@
 // Loaded into the built app by scripts/gate.mjs. No request leaves the computer: WhatsApp messages and LinkedIn posts are
-// written to a file, a LinkedIn login works, anything else fails.
+// written to a file, LinkedIn and Meta logins work, anything else fails.
 import fs from 'node:fs';
+import { metaReply } from './fake-meta.mjs';
 
 globalThis.fetch = async (input, init) => {
     const url = String(input?.url || input);
@@ -11,6 +12,10 @@ globalThis.fetch = async (input, init) => {
     if (url === 'https://api.linkedin.com/v2/ugcPosts') {
         fs.appendFileSync(process.env.SENT_FILE, `${init.body}\n`);
         return Response.json({ id: 'urn:li:share:e2e' });
+    }
+    if (/^https:\/\/graph\.facebook\.com\/v[\d.]+\/(?!\d+(?:\/|$))/.test(url)) {
+        if (url.endsWith('/photos')) fs.appendFileSync(process.env.SENT_FILE, `${JSON.stringify({ photoOn: url.split('/').at(-2), caption: init.body.get('caption') })}\n`);
+        return metaReply(url, init);
     }
     if (!/^https:\/\/graph\.facebook\.com\/v[\d.]+\/\d+\/messages$/.test(url)) throw new Error(`Blocked in the gate: ${url}`);
     fs.appendFileSync(process.env.SENT_FILE, `${init.body}\n`);

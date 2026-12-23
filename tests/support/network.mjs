@@ -1,6 +1,7 @@
 // The outside world for tests. Every request the app makes ends here, so nothing can reach a real website or provider.
 import http from 'node:http';
 import https from 'node:https';
+import { metaReply } from './fake-meta.mjs';
 
 Object.assign(process.env, { LLM_PROVIDER: 'merge', MERGE_API_KEY: 'test', OPENROUTER_API_KEY: 'test', TAVILY_API_KEY: 'test', WHATSAPP_ACCESS_TOKEN: 'test', WHATSAPP_PHONE_NUMBER_ID: '1000000000001' });
 
@@ -9,8 +10,9 @@ export function resetWorld() {
     // pages: address -> html, or { status, body }. search: query -> results. ai: call -> answer (throw for a refusal).
     // picture: call -> PNG, or { status, headers } for a failure. review: call -> what the image reviewer finds.
     // linkedin: call name (token, member, register, upload, create) -> a Response, or throw for a lost answer. Its calls are kept in linkedinCalls.
+    // meta and metaCalls: the same for Facebook and Instagram, see fake-meta.mjs.
     // unsafe: caption -> what the safety check finds, or ''. media: WhatsApp media id -> bytes. send: WhatsApp message -> false when Meta refuses it.
-    Object.assign(world, { pages: {}, search: () => [], ai: () => { throw new Error('No AI answer set'); }, picture: () => { throw new Error('No image set'); }, review: () => 'none', unsafe: () => '', media: {}, linkedin: {}, linkedinCalls: [], send: () => true, sent: [], uploads: [], checked: [], pictures: [], reviews: [], requests: [], searches: [], aiCalls: [] });
+    Object.assign(world, { pages: {}, search: () => [], ai: () => { throw new Error('No AI answer set'); }, picture: () => { throw new Error('No image set'); }, review: () => 'none', unsafe: () => '', media: {}, linkedin: {}, linkedinCalls: [], meta: {}, metaCalls: [], send: () => true, sent: [], uploads: [], checked: [], pictures: [], reviews: [], requests: [], searches: [], aiCalls: [] });
 }
 resetWorld();
 
@@ -137,6 +139,8 @@ async function linkedinReply(url, { headers = {}, body } = {}) {
 globalThis.fetch = async (input, init) => {
     const url = String(input?.url || input);
     if (/^https:\/\/(?:www|api)\.linkedin\.com\//.test(url)) return linkedinReply(url, init);
+    // WhatsApp's ids are numbers. The Pages and accounts in fake-meta.mjs have names.
+    if (/^https:\/\/graph\.facebook\.com\/v[\d.]+\/(?!\d+(?:\/|$))/.test(url)) return metaReply(url, init, { calls: world.metaCalls, answers: world.meta });
     if (/^https:\/\/(?:graph\.facebook\.com|lookaside\.fbsbx\.com)\//.test(url)) return whatsappReply(url, init);
     const provider = url.includes('merge.dev') ? 'merge' : url.includes('openrouter.ai') ? 'openrouter' : null;
     if (!provider) throw new Error(`Unexpected request in a test: ${url}`);

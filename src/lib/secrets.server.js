@@ -2,6 +2,9 @@ import 'server-only';
 import crypto from 'node:crypto';
 import { safeEqual } from '@/lib/safe-equal';
 
+/** How long a lead may take to log in at LinkedIn or Meta. */
+export const LOGIN_MS = 15 * 60_000;
+
 function key(name) {
     const value = process.env[name];
     if (!/^[0-9a-f]{64}$/i.test(value || '')) throw new Error(`${name} must be 64 hex characters (openssl rand -hex 32)`);

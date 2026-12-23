@@ -223,7 +223,7 @@ test('days later WhatsApp gets the approved template; STOP gets nothing but the 
     await publishDue();
     const [{ to, template }] = world.sent;
     assert.equal(to, lead.waId);
-    assert.deepEqual([template.name, template.language.code, template.components[0].parameters.map(({ text }) => text)], ['post_live', 'en', ['Asha', `${LIVE}1`]]);
+    assert.deepEqual([template.name, template.language.code, template.components[0].parameters.map(({ text }) => text)], ['post_live', 'en', ['Asha', 'LinkedIn', `${LIVE}1`]]);
 
     const quiet = await connectedLead();
     await plan(quiet, [inDays(-1)]);

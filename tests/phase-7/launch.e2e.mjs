@@ -29,7 +29,7 @@ test('the built app: open the link, connect LinkedIn, schedule, and the first po
         assert.deepEqual([claimed.status, claimed.headers.get('location')], [303, `${APP_URL}/launch`]);
         const cookie = claimed.headers.get('set-cookie').split(';')[0];
         const html = await (await go('/launch', { cookie })).text();
-        for (const part of ['Posts for Acme', 'Opening line 1', '&lt;b&gt;Body&lt;/b&gt; of post 3', 'Connect LinkedIn', 'Not available yet']) assert.ok(html.includes(part), part);
+        for (const part of ['Posts for Acme', 'Opening line 1', '&lt;b&gt;Body&lt;/b&gt; of post 3', 'Connect LinkedIn', 'Connect Instagram']) assert.ok(html.includes(part), part);
 
         const preview = await go('/api/launch/preview/1', { cookie });
         assert.deepEqual([preview.headers.get('content-type'), await preview.text()], ['image/jpeg', 'preview.jpg']);

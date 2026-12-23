@@ -3,12 +3,9 @@ import { postFailed, postLive, postUnsure, reconnect } from '@/lib/bot/messages'
 import { tell } from '@/lib/bot/tell.server';
 import { PUBLISH_LIMIT_MS, updatePosts } from '@/lib/campaign/posts.server';
 import { db } from '@/lib/db';
-import { publishToLinkedIn } from '@/lib/linkedin/linkedin.server';
 import { createLogger } from '@/lib/logger';
-import { postText } from '@/lib/publish/post-text';
+import { disconnect, sendPost } from '@/lib/publish/platforms.server';
 import { PublishError } from '@/lib/publish/publish-error';
-import { decrypt } from '@/lib/secrets.server';
-import { readSavedFile } from '@/lib/storage.server';
 import { sendTemplate, sendText } from '@/lib/whatsapp/client.server';
 
 const logger = createLogger({ area: 'publish' });
@@ -16,40 +13,12 @@ const BATCH = 20;
 const MAX_ATTEMPTS = 3;
 const RETRY_AFTER_MS = 5 * 60_000;
 
-/** One entry per platform. `send` posts, `disconnect` forgets a login that ended, unless the lead has logged in again since. */
-const PLATFORMS = {
-    LinkedIn: {
-        async send(brandId, post) {
-            const [[lead]] = await db.query('SELECT linkedin_member_urn, linkedin_token_enc, linkedin_token_expires_at FROM brands WHERE id = ? LIMIT 1', [brandId]);
-            const reject = (message) => { throw Object.assign(new PublishError('reconnect', message), { login: lead?.linkedin_token_enc }); };
-            if (!lead?.linkedin_token_enc || lead.linkedin_token_expires_at <= new Date()) reject('Not connected');
-            let token;
-            try {
-                token = decrypt(lead.linkedin_token_enc);
-            } catch (error) {
-                reject(`Token not readable: ${error.message}`);
-            }
-            const image = post.image_path ? await readSavedFile(post.image_path).catch((error) => { throw new PublishError('refused', `Image not readable: ${error.message}`); }) : null;
-            try {
-                return await publishToLinkedIn({ token, urn: lead.linkedin_member_urn, text: postText(post.caption), image });
-            } catch (error) {
-                throw Object.assign(error, { login: lead.linkedin_token_enc });
-            }
-        },
-        disconnect: (brandId, login) => db.query(
-            `UPDATE brands SET linkedin_token_enc = NULL, linkedin_token_expires_at = NULL, linkedin_connected_at = NULL, updated_at = UTC_TIMESTAMP(6)
-             WHERE id = ? AND linkedin_token_enc = ?`,
-            [brandId, login],
-        ),
-    },
-};
-
 /** News about a post. Days later WhatsApp takes only an approved template, and we have one: for a post that is live. */
-async function tellNews(brandId, text, url) {
+async function tellNews(brandId, text, live) {
     try {
         await tell(brandId, async (waId, { canChat, name }) => {
             if (canChat) await sendText(waId, text);
-            else if (url) await sendTemplate(waId, 'post_live', 'en', [{ type: 'body', parameters: [name, url].map((value) => ({ type: 'text', text: value })) }]);
+            else if (live) await sendTemplate(waId, 'post_live', 'en', [{ type: 'body', parameters: [name, live.platform, live.url].map((value) => ({ type: 'text', text: value })) }]);
             else logger.warn('No template for this news, so the lead was not told', { brandId });
         });
     } catch (error) {
@@ -90,7 +59,7 @@ async function recordLive({ campaignId, brandId }, post, { id, url }) {
     }
     const done = posts.every(({ status }) => ['published', 'failed'].includes(status));
     await db.query("UPDATE brands SET step = 'live', updated_at = UTC_TIMESTAMP(6) WHERE id = ?", [brandId]);
-    await tellNews(brandId, postLive(post.platform, url, done), url);
+    await tellNews(brandId, postLive(post.platform, url, done), { platform: post.platform, url });
     // Last, because a lead whose trial is completed gets no more messages.
     if (done) await db.query("UPDATE campaigns c JOIN brands b ON b.id = c.brand_id SET c.status = 'completed', b.status = 'completed', c.updated_at = UTC_TIMESTAMP(6), b.updated_at = UTC_TIMESTAMP(6) WHERE c.id = ? AND b.status = 'active'", [campaignId]);
 }
@@ -100,7 +69,7 @@ async function recordProblem({ campaignId, brandId }, post, error) {
     const attempts = (post.publish_attempts || 0) + 1;
     const retry = kind === 'retry' && attempts < MAX_ATTEMPTS;
     logger.error('Post not published', { brandId, idx: post.idx, platform: post.platform, kind, attempts, error: error.message });
-    if (kind === 'reconnect') await PLATFORMS[post.platform].disconnect(brandId, error.login);
+    if (kind === 'reconnect') await disconnect(brandId, post.platform, error.login);
     await updatePosts(campaignId, (posts) => {
         const mine = posts.find(({ idx }) => idx === post.idx);
         if (mine.status !== 'publishing' || mine.publish_started_at !== post.publish_started_at) return false;
@@ -136,7 +105,7 @@ export async function publishCampaign(campaignId, brandId) {
             if (!next) return;
             let live;
             try {
-                live = await PLATFORMS[next.platform].send(brandId, next);
+                live = await sendPost(brandId, next);
             } catch (error) {
                 await recordProblem(ids, next, error);
                 continue;

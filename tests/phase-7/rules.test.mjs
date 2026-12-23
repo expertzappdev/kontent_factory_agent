@@ -88,7 +88,7 @@ test('tokens are encrypted, and need the same key', () => {
 });
 
 test('the posted text keeps links and hashtags whole and fits LinkedIn', () => {
-    assert.equal(postText('Hook\n\n> Quote with `code`\n\n\n\nSee [our site](https://a.example/x_y_z) #home_tools_now'), 'Hook\n\nQuote with code\n\nSee our site (https://a.example/x_y_z) #home_tools_now');
-    const long = postText(`${'a'.repeat(2986)}${'𝐇'.repeat(20)}`);
+    assert.equal(postText('Hook\n\n> Quote with `code`\n\n\n\nSee [our site](https://a.example/x_y_z) #home_tools_now', 'LinkedIn'), 'Hook\n\nQuote with code\n\nSee our site (https://a.example/x_y_z) #home_tools_now');
+    const long = postText(`${'a'.repeat(2986)}${'𝐇'.repeat(20)}`, 'LinkedIn');
     assert.ok(long.length <= 2990 && long.endsWith('...') && long.isWellFormed());
 });

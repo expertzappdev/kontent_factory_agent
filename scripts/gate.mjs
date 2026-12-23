@@ -82,7 +82,7 @@ async function checkBuiltApp(files, mysqlDir) {
     // Next reads .env.local too. Empty values win over it, so the check never holds a real key.
     const real = fs.existsSync('.env.local') ? Object.keys(parseEnv(fs.readFileSync('.env.local', 'utf8'))) : [];
     const storage = path.join(mysqlDir, 'storage');
-    const forLaunch = { STORAGE_DIR: storage, PUBLIC_BASE_URL: `http://127.0.0.1:${port}`, LAUNCH_COOKIE_SECRET: 'a'.repeat(64), TOKEN_ENCRYPTION_KEY: 'b'.repeat(64), LINKEDIN_CLIENT_ID: 'test', LINKEDIN_CLIENT_SECRET: 'test' };
+    const forLaunch = { STORAGE_DIR: storage, PUBLIC_BASE_URL: `http://127.0.0.1:${port}`, LAUNCH_COOKIE_SECRET: 'a'.repeat(64), TOKEN_ENCRYPTION_KEY: 'b'.repeat(64), LINKEDIN_CLIENT_ID: 'test', LINKEDIN_CLIENT_SECRET: 'test', META_APP_ID: 'test', META_APP_SECRET: 'test' };
     const env = { ...process.env, ...Object.fromEntries(real.map((name) => [name, ''])), ...forLaunch, DATABASE_URL: url, LAUNCH_AGENT_ENABLED: 'true', WHATSAPP_APP_SECRET: APP_SECRET, WHATSAPP_PHONE_NUMBER_ID: PHONE_ID, WHATSAPP_ACCESS_TOKEN: 'test', CRON_SECRET: 'test-cron-secret', NODE_OPTIONS: noNetwork, SENT_FILE: sentFile };
     const app = spawn('node_modules/.bin/next', ['start', '-H', '127.0.0.1', '-p', String(port)], { env });
     let log = '';
