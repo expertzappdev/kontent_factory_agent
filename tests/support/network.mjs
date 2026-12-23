@@ -69,6 +69,12 @@ function checkClaude5({ model, temperature, top_p: topP, max_output_tokens: limi
     if (temperature !== undefined || topP !== undefined) throw new Error('temperature and top_p are not supported by this model');
     if (!(limit >= 16000)) throw new Error('No room to think in this test');
 }
+/** Merge drops the JSON schema for Claude 5. Without the schema in the prompt it answers in plain words, and with it perhaps in a code fence. */
+function asMergeSends({ model, text, input }, json) {
+    if (!/claude-sonnet-5/.test(model)) return json;
+    const asked = Object.keys(text.format.schema.properties).every((name) => JSON.stringify(input[0]).includes(`\\"${name}\\":{`));
+    return asked ? `\`\`\`json\n${json}\n\`\`\`` : '1. **A title**\n2. **Another title**';
+}
 const refusal = (error) => Response.json({ error: { message: error.message, type: 'invalid_request_error', code: 'refused' } }, { status: error.status || 400 });
 
 /** WhatsApp: sends are kept in world.sent, uploads in world.uploads. */
@@ -173,7 +179,7 @@ globalThis.fetch = async (input, init) => {
         checkFormat(body.text?.format);
         checkClaude5(body);
         const reply = await world.ai(call);
-        const answer = typeof reply === 'string' ? reply : JSON.stringify(reply);
+        const answer = typeof reply === 'string' ? reply : asMergeSends(body, JSON.stringify(reply));
         return Response.json({ id: 'r', created_at: 1, model: body.model, output: [{ type: 'message', role: 'assistant', id: 'm', content: [{ type: 'output_text', text: answer, annotations: [] }] }], usage: { input_tokens: 10, output_tokens: 5 } });
     } catch (error) {
         return refusal(error);

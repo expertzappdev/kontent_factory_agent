@@ -1,4 +1,4 @@
-import { generateObject, generateText } from 'ai';
+import { asSchema, extractJsonMiddleware, generateObject, generateText, wrapLanguageModel } from 'ai';
 import { logger } from '../logger.js';
 
 /** KontentGro saves each AI call in its database. Here it is one log line, without the prompt or the reply. */
@@ -26,11 +26,24 @@ function withReplyLimit({ maxTokens, ...aiParams }) {
     return { ...aiParams, maxOutputTokens: Math.min(modelMax, Math.max(MIN_REPLY_TOKENS, Number(maxTokens) * 2)) };
 }
 
+const isClaude5 = (model) => /claude-[a-z]+-5\b/.test(model?.modelId);
+
 /** Claude 5 refuses a changed temperature or top-p, and thinks before it writes, which counts towards the reply limit. */
 function fitClaude5(aiParams) {
-    if (!/claude-[a-z]+-5\b/.test(aiParams.model?.modelId)) return aiParams;
+    if (!isClaude5(aiParams.model)) return aiParams;
     const { temperature, topP, topK, ...rest } = aiParams;
     return { ...rest, maxOutputTokens: Math.max(MIN_THINKING_REPLY_TOKENS, Number(rest.maxOutputTokens) || 0) };
+}
+
+/** Merge passes a JSON schema on to OpenAI and older Claude models, but drops it without a word for Claude 5. So the prompt asks for it. */
+async function askForJson(aiParams) {
+    if (!isClaude5(aiParams.model)) return aiParams;
+    const { model, schema, system = '' } = aiParams;
+    const rule = 'Answer with one JSON object that matches this JSON schema. Write only the JSON, without other text or a code fence.';
+    return {
+        ...aiParams, model: wrapLanguageModel({ model, middleware: extractJsonMiddleware() }),
+        system: `${system}\n\n${rule}\n${JSON.stringify(await asSchema(schema).jsonSchema)}`.trim(),
+    };
 }
 
 async function logged(generate, { phase, gateway, isFallback, campaignId, contentItemId, userId, suppressErrorDbLog, ...aiParams }) {
@@ -49,5 +62,5 @@ async function logged(generate, { phase, gateway, isFallback, campaignId, conten
     }
 }
 
-export const loggedGenerateObject = (params) => logged(generateObject, params);
+export const loggedGenerateObject = (params) => logged(async (aiParams) => generateObject(await askForJson(aiParams)), params);
 export const loggedGenerateText = (params) => logged(generateText, params);
