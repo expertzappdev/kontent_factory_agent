@@ -23,6 +23,26 @@ The gate checks that phase and all earlier ones: no stray files or unused code, 
 
 Tests for phase N go in `tests/phase-N`: `*.test.mjs` for code, `*.e2e.mjs` for the built app.
 
+## Code from KontentGro
+
+`src/core/` holds code copied from KontentGro. `src/core/core-source.json` lists every file, what was changed and the commit it came from. `npm run core-sync` fails if a plain copy was edited here, and lists files that KontentGro has changed since. It looks for KontentGro in `../KG`; set `KG_REPO` if it is elsewhere.
+
+KontentGro keeps its models and style settings in its database. This app reads a saved copy, `src/core/core-config.json`. To take it (it only reads):
+
+```
+node --env-file=<KontentGro env file> scripts/core-snapshot.mjs production
+```
+
+Until then KontentGro's default models are used, and the gate prints a note.
+
+## Check a brand by hand
+
+`npm run brand -- https://example.com` runs the real category check, brand profile, logo and brief, and saves them in `storage/`. It needs the AI and search keys in `.env.local`, and each run costs a little.
+
+## Known package warnings
+
+`npm audit` still lists `domutils` and `css-what`, which come with `cheerio`; no fixed `cheerio` exists yet. The risk is a hostile page that stalls the parser, so `src/lib/brand/limit-markup.js` cuts such pages first. The `parse5` overrides in `package.json` can go once `cheerio` ships newer parts.
+
 ## Links for each way in
 
 `npm run entry-link` prints the WhatsApp link for the landing page, demo and other gates. Add a gate in `src/lib/entry/entry-sources.js`.

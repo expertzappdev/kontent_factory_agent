@@ -146,5 +146,6 @@ try {
     await database?.stop();
 }
 
+if (!JSON.parse(fs.readFileSync('src/core/core-config.json', 'utf8')).takenAt) console.info('NOTE  KontentGro settings snapshot not taken yet (scripts/core-snapshot.mjs), so default models are in use.');
 console.info(failed ? `\nGATE ${phase}: CLOSED. Fix the failures before going on.` : `\nGATE ${phase}: automatic checks passed. The plan lists the manual checks for this phase.`);
 process.exitCode = failed ? 1 : 0;

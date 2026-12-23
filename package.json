@@ -12,16 +12,29 @@
     "start": "next start",
     "lint": "eslint .",
     "gate": "node scripts/gate.mjs",
-    "entry-link": "node scripts/entry-link.mjs"
+    "entry-link": "node scripts/entry-link.mjs",
+    "core-sync": "node scripts/core-sync.mjs",
+    "brand": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/brand.mjs"
   },
   "dependencies": {
+    "@ai-sdk/openai": "3.0.137",
+    "ai": "6.0.323",
+    "axios": "1.21.0",
+    "cheerio": "1.2.0",
     "mysql2": "3.27.0",
     "next": "16.4.5",
     "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "sharp": "0.35.6",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "eslint": "9.39.4",
     "eslint-config-next": "16.1.6"
+  },
+  "overrides": {
+    "parse5": "^8.1.1",
+    "parse5-htmlparser2-tree-adapter": "^8.0.0",
+    "parse5-parser-stream": "^8.0.0"
   }
 }

@@ -10,7 +10,7 @@ registerHooks({
         if (specifier === 'next/server') return nextResolve('next/server.js', context);
         if (specifier.startsWith('@/')) {
             const url = new URL(specifier.slice(2), SRC);
-            return nextResolve(fs.existsSync(url) ? url.href : `${url.href}.js`, context);
+            return nextResolve(fs.statSync(url, { throwIfNoEntry: false })?.isFile() ? url.href : `${url.href}.js`, context);
         }
         return nextResolve(specifier, context);
     },

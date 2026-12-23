@@ -1,0 +1,21 @@
+{
+  "commit": "e64b28e",
+  "note": "same: a copy, only '@/' became '@/core/'. changed: edited copy. replaced: written here in place of a KontentGro file.",
+  "files": {
+    "lib/ai/engine/providers.js": { "how": "same" },
+    "lib/ai/engine/config_v2.js": { "how": "same" },
+    "lib/ai/engine/rules/index_v2.js": { "how": "same" },
+    "lib/search/tavily.js": { "how": "same" },
+    "lib/utils/brand-utils.js": { "how": "same" },
+    "components/brand/brandFormConfig.js": { "how": "same" },
+    "lib/campaign-fields.js": { "how": "same" },
+    "lib/campaign-setup-checks.js": { "how": "same" },
+    "lib/utils/safe-fetch.server.js": { "how": "changed", "why": "Also returns the raw bytes, for logos." },
+    "lib/brand/scrape.server.js": { "how": "changed", "from": "app/api/scrape/route.js", "why": "Functions instead of a route. Returns logo candidates that are surely the business's own. Skips the AI when nothing is known about the site. Whole-name match for social sites. Limits hostile markup." },
+    "lib/brand/logo-colors.js": { "how": "changed", "from": "app/api/brand/logo-colors/route.js", "why": "A function that takes image bytes; the download is guarded elsewhere." },
+    "lib/ai/aiLogger.js": { "how": "replaced", "why": "Logs to the console instead of the database." },
+    "lib/logger.js": { "how": "replaced", "from": "lib/logger/index.js", "why": "This app's logger." },
+    "lib/brand.js": { "how": "replaced", "why": "Only the brand name is needed." },
+    "lib/db.js": { "how": "replaced", "why": "Reads the settings snapshot instead of the database." }
+  }
+}

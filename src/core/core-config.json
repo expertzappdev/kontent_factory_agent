@@ -1,0 +1,14 @@
+{
+  "takenAt": null,
+  "source": null,
+  "kgCommit": null,
+  "env": {},
+  "tables": {
+    "system_lookups": [],
+    "ai_settings": [],
+    "llm_models": [],
+    "model_fallbacks": [],
+    "creative_styles": [],
+    "ai_detection_flags": []
+  }
+}

@@ -1,0 +1,73 @@
+// The outside world for tests. Every request the app makes ends here, so nothing can reach a real website or provider.
+import http from 'node:http';
+import https from 'node:https';
+
+Object.assign(process.env, { LLM_PROVIDER: 'merge', MERGE_API_KEY: 'test', OPENROUTER_API_KEY: 'test', TAVILY_API_KEY: 'test' });
+
+export const world = {};
+export function resetWorld() {
+    // pages: address -> html, or { status, body }. search: query -> results. ai: call -> answer (throw for a refusal).
+    Object.assign(world, { pages: {}, search: () => [], ai: () => { throw new Error('No AI answer set'); }, requests: [], searches: [], aiCalls: [] });
+}
+resetWorld();
+
+const realRequest = http.request;
+const server = http.createServer(async (req, res) => {
+    const url = req.headers['x-test-url'];
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    if (url === 'https://api.tavily.com/search') {
+        const { query } = JSON.parse(Buffer.concat(chunks));
+        world.searches.push(query);
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ results: world.search(query) }));
+    }
+    world.requests.push(url);
+    const page = world.pages[url];
+    if (page === undefined) return res.writeHead(404).end();
+    const { status = 200, headers = {}, body = '' } = typeof page === 'string' || Buffer.isBuffer(page) ? { body: page } : page;
+    return res.writeHead(status, headers).end(body);
+});
+server.listen(0, '127.0.0.1').unref();
+await new Promise((resolve) => server.once('listening', resolve));
+
+function fakeRequest(protocol) {
+    return (first, second, third) => {
+        const options = first instanceof URL ? { ...second, hostname: first.hostname, path: `${first.pathname}${first.search}` } : first;
+        const callback = typeof second === 'function' ? second : third;
+        const url = `${protocol}//${options.hostname || options.host}${options.path}`;
+        return realRequest({ host: '127.0.0.1', port: server.address().port, method: options.method, headers: { ...options.headers, 'x-test-url': url }, signal: options.signal, agent: false }, callback);
+    };
+}
+http.request = fakeRequest('http:');
+https.request = fakeRequest('https:');
+
+globalThis.fetch = async (input, init) => {
+    const url = String(input?.url || input);
+    const provider = url.includes('merge.dev') ? 'merge' : url.includes('openrouter.ai') ? 'openrouter' : null;
+    if (!provider) throw new Error(`Unexpected request in a test: ${url}`);
+    const body = JSON.parse(init.body);
+    const text = JSON.stringify(body.input);
+    const kind = text.includes('expert brand analyst') ? 'brand' : text.includes('banned category') ? 'category' : text.includes('campaign brief') ? 'brief' : 'other';
+    const call = { provider, model: body.model, kind, prompt: body.input.at(-1).content.map((part) => part.text).join('') };
+    world.aiCalls.push(call);
+    try {
+        const answer = JSON.stringify(await world.ai(call));
+        return Response.json({ id: 'r', created_at: 1, model: body.model, output: [{ type: 'message', role: 'assistant', id: 'm', content: [{ type: 'output_text', text: answer, annotations: [] }] }], usage: { input_tokens: 10, output_tokens: 5 } });
+    } catch (error) {
+        return Response.json({ error: { message: error.message, type: 'invalid_request_error', code: 'refused' } }, { status: 400 });
+    }
+};
+
+/** A complete, valid answer for the brand extraction. */
+export const brandAnswer = (changes = {}) => ({
+    brandName: 'Acme Clinics', industry: 'E-commerce/Retail', description: 'Acme sells garden tools online. It ships across India.', colors: '#112233, #445566', font: 'Inter',
+    visualStyle: 'Minimalist, Modern', toneOfVoice: 'Friendly', allowedTones: ['bold', 'playful'], missionStatement: 'Better gardens for everyone', targetAudience: 'Home gardeners in Indian cities',
+    social_facebook: '', social_linkedin: '', social_instagram: '', social_twitter: '', social_youtube: '', social_blog: '', social_gmb: '',
+    dos: 'Be clear', donts: 'No slang', compliance: '', forbiddenWords: 'cheap', competitors: [{ name: 'Rival', socialLinks: 'https://www.rival.example/shop' }], defaultHashtag: '#Acme', ...changes,
+});
+
+export const briefAnswer = (changes = {}) => ({
+    objective: 'Sales', description: 'Show home gardeners how the right tool saves an hour every weekend, so they browse the shop.', primary_cta: 'Shop the tools',
+    audience: 'Home gardeners', audience_type: 'B2C', offering_type: 'Product', claim_restrictions: '', ...changes,
+});

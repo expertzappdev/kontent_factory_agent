@@ -11,4 +11,9 @@ export default defineConfig([
       'no-empty': 'error',
     },
   },
+  {
+    // Copied from KontentGro, so its style stays as it is there.
+    files: ['src/core/**'],
+    rules: { 'no-unused-vars': 'off', 'no-empty': 'off' },
+  },
 ]);
