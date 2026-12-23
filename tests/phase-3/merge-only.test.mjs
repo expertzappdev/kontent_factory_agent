@@ -21,11 +21,11 @@ test('without an OpenRouter key, a failure at Merge is tried again at Merge and 
         }
         if (kind === 'brief') return briefAnswer();
         if (kind === 'strategy') return strategyAnswer();
-        if (kind === 'post') return `${/verbatim with this text:\n(.+)/.exec(prompt)[1]}\n\nI bought the cheap one and it bent in wet clay, so I lost a whole morning. Now I check the weld first, and I buy once.`;
+        if (kind === 'post') return `${/verbatim with this text:\n(.+)/.exec(prompt)[1]}\n\nWe bought the cheap one and it bent in wet clay, so we lost a whole morning. Now I check the weld first, and I buy once.`;
         throw new Error('Not needed here');
     };
     const plan = { brand, ...await prepareCampaign(brand) };
-    const [post] = await writePosts([{ type: 'LinkedIn', title: 'My spade broke at 7 am.', day: 'Day 1' }], plan);
+    const [post] = await writePosts([{ type: 'LinkedIn', title: 'One spade broke at 7 am.', day: 'Day 1' }], plan);
     assert.match(post.caption, /check the weld first/);
     assert.ok(failed.has('brief') && failed.has('strategy') && failed.has('post'));
     assert.deepEqual([...new Set(world.aiCalls.map(({ provider }) => provider))], ['merge']);

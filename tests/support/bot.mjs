@@ -31,7 +31,7 @@ after(async () => {
 
 const SITE = 'https://acme.example/';
 export const PAGE = `<html><head><title>Acme</title><meta name="description" content="Garden tools for busy people."></head><body>${'We make sturdy garden tools. '.repeat(20)}</body></html>`;
-export const HOOKS = ['My spade broke at 7 am.', 'Three minutes. That is all weeding took.', 'Your knees are not the problem.'];
+export const HOOKS = ['One spade broke at 7 am.', 'Three minutes. That is all weeding took.', 'Your knees are not the problem.'];
 const photo = (background, width = 640) => sharp({ create: { width, height: 640, channels: 3, background } }).png().toBuffer();
 export const answers = (changes = {}) => (call) => {
     const reply = {

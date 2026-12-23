@@ -19,7 +19,7 @@ const goodPicture = ({ size }) => { const [width, height] = size.split('x').map(
 const brand = { name: 'Acme', description: 'Garden tools for busy people.', colors: '{"primary":"#112233","secondary":"#445566"}', font: 'Inter', secondary_font: 'Inter', forbidden_words: 'cheap' };
 const plan = { brand, campaign: { objective: 'Sales', audience_description: 'City gardeners', image_tone: 'auto', primary_cta: 'Shop the tools' }, strategy: strategyAnswer() };
 const post = (platform, aspectRatio, headlines = [{ angle: 'pain', text: `Your ${platform} spade is slowing you down`, cta: 'Check the weld' }]) => ({
-    platform, hook: 'My spade broke at 7 am.', caption: 'My spade broke at 7 am.\n\nIt bent in wet clay, and I lost a whole morning. Check the weld first.', imageText: { aspectRatio, headlines },
+    platform, hook: 'One spade broke at 7 am.', caption: 'One spade broke at 7 am.\n\nIt bent in wet clay, and we lost a whole morning. Check the weld first.', imageText: { aspectRatio, headlines },
 });
 const facebook = [post('Facebook', '1:1')];
 const sizeOf = async (image) => { const { width, height } = await sharp(image).metadata(); return `${width}x${height}`; };

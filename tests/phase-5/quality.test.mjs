@@ -11,15 +11,15 @@ const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'kg-quality-'));
 process.env.STORAGE_DIR = folder;
 test.after(() => fs.rmSync(folder, { recursive: true }));
 
-const caption = 'My spade broke at 7 am.\n\nIt bent in wet clay, and I lost a whole morning. We tested 12 spades since, and one stood up to it all.';
-const post = { platform: 'Facebook', hook: 'My spade broke at 7 am.', caption };
+const caption = 'One spade broke at 7 am.\n\nIt bent in wet clay, and we lost a whole morning. We tested 12 spades since, and one stood up to it all.';
+const post = { platform: 'Facebook', hook: 'One spade broke at 7 am.', caption };
 const brand = { forbidden_words: 'cheap, low-quality' };
 
 test('score: a clean post has no problems, and each slip is named', () => {
     assert.deepEqual(checkPost(post, brand, 'We tested 12 spades').problems, []);
     assert.match(checkPost(post, brand, 'We test spades').problems.join(), /numbers nobody gave us: 12/);
     assert.match(checkPost({ ...post, caption: `We tested 12 spades this year, in clay and in sand. ${caption}` }, brand, '12').problems.join(), /hook is not the first line/);
-    assert.deepEqual(checkPost({ ...post, hook: 'My shovel broke at 7 am.' }, brand, '12').problems, []);
+    assert.deepEqual(checkPost({ ...post, hook: 'One shovel broke at 7 am.' }, brand, '12').problems, []);
     assert.match(checkPost({ ...post, caption: `${caption} Never low-quality.` }, brand, '12').problems.join(), /forbidden words: low-quality/);
     assert.match(checkPost({ ...post, caption: `${caption} [link here]` }, brand, '12').problems.join(), /blank/);
     assert.ok(checkPost(post, brand, '12').score > 0);

@@ -80,6 +80,8 @@ test('a site that tells nothing: one line from the lead is checked and used, and
     assert.deepEqual([row.website_domain, row.description, row.industry], [null, 'We sell handmade shoes online', 'Retail']);
     await send(...answerAll());
     assert.match(world.aiCalls.find(({ kind }) => kind === 'strategy').prompt, /handmade shoes/);
+    await send(tap('template:skip'), tap('mix:ok'));
+    assert.doesNotMatch((await lead()).posts_json, /Learn more|closed\.example/, 'a link that did not open is not printed');
 });
 
 test('a wrong link can be corrected instead of answering the question', async () => {

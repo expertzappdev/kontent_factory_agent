@@ -2,6 +2,7 @@ import 'server-only';
 import { architectContentPlan, developContentStrategy, performDeepResearch } from '@/core/lib/ai/engine/core/orchestrator_hooks_v2';
 import { writeBrief } from '@/lib/brand/auto-brief.server';
 import { createLogger } from '@/lib/logger';
+import { brokenRule } from '@/lib/campaign/house-rules';
 import { normalizeMix, TOTAL_POSTS } from '@/lib/campaign/platforms';
 
 const logger = createLogger({ area: 'campaign-plan' });
@@ -12,7 +13,7 @@ const DAYS = [1, 4, 7];
 async function twice(step, run, problemWith) {
     for (let attempt = 1; ; attempt += 1) {
         const result = await run();
-        const problem = problemWith(result);
+        const problem = problemWith(result, attempt);
         if (!problem) return result;
         logger.warn(`${step} not usable`, { attempt, problem });
         if (attempt === 2) throw new Error(`${step} failed: ${problem}`);
@@ -46,7 +47,9 @@ function hookProblem(posts) {
 export async function planHooks({ brand, campaign, research, strategy }, mix) {
     const distribution = normalizeMix(mix).map((entry) => ({ ...entry, frequency: 'Custom' }));
     const platforms = distribution.map(({ platform }) => platform);
-    const posts = await twice('Hooks', () => architectContentPlan({ ...campaign, platforms, distribution_plan: distribution }, brand, research, strategy), hookProblem);
+    const posts = await twice('Hooks', () => architectContentPlan({ ...campaign, platforms, distribution_plan: distribution }, brand, research, strategy),
+        // The post starts with its hook, so a rule broken here cannot be put right later. It is worth a new try, but not a failure.
+        (hooks, attempt) => hookProblem(hooks) || (attempt === 1 && hooks.map(({ title }) => brokenRule(title)).find(Boolean)));
     // KontentGro gives each post the platform it asked for, even when the AI labels it "LinkedIn Post".
     const typeOf = (post) => platforms.find((platform) => post.type.toLowerCase().includes(platform.toLowerCase()));
     return posts.map((post) => ({ type: typeOf(post), title: post.title.trim() }))

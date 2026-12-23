@@ -7,6 +7,7 @@ import { briefAnswer, resetWorld, strategyAnswer, world } from '../support/netwo
 const { formatForPlatform } = await import('@/core/lib/ai/engine/postFormatter');
 const { normalizeMix } = await import('@/lib/campaign/platforms');
 const { planHooks, prepareCampaign } = await import('@/lib/campaign/plan.server');
+const { HOUSE_RULES } = await import('@/lib/campaign/house-rules');
 const { captionProblem, writePosts } = await import('@/lib/campaign/write-post.server');
 
 // KontentGro waits between tries; tests do not.
@@ -17,7 +18,7 @@ Math.random = () => 0;
 
 const brand = { name: 'Acme', industry: 'Retail', description: 'Garden tools for busy people.', target_audience: 'City gardeners', allowed_tones: ['bold', 'playful'], default_hashtag: '#Acme', website_url: 'https://acme.example' };
 const mix = (linkedin, instagram, facebook) => [{ platform: 'Facebook', count: facebook }, { platform: 'LinkedIn', count: linkedin }, { platform: 'Instagram', count: instagram }];
-const HOOKS = ['My spade broke at 7 am.', 'Three minutes. That is all weeding took.', 'Your knees are not the problem.'];
+const HOOKS = ['One spade broke at 7 am.', 'Three minutes. That is all weeding took.', 'Your knees are not the problem.'];
 const hooksAnswer = (types = ['Facebook', 'LinkedIn Post', 'Instagram'], titles = HOOKS) => ({ posts: types.map((type, index) => ({ id: 'new', day: `Day ${index + 1}`, type, title: titles[index] })) });
 
 const answers = (changes = {}) => (call) => ({ brief: () => briefAnswer(), strategy: () => strategyAnswer(), hooks: () => hooksAnswer(), post: goodPost, ...changes })[call.kind](call);
@@ -39,6 +40,7 @@ test('from brand to 3 posts: right platforms, own prompts, settings from the sna
     const hooks = await planHooks(prepared, mix(1, 1, 1));
     assert.deepEqual(hooks, [{ type: 'LinkedIn', title: HOOKS[1], day: 'Day 1' }, { type: 'Instagram', title: HOOKS[2], day: 'Day 4' }, { type: 'Facebook', title: HOOKS[0], day: 'Day 7' }]);
     assert.equal(calls('hooks').length, 1);
+    assert.ok(calls('hooks')[0].prompt.includes(HOUSE_RULES));
     assert.match(calls('hooks')[0].prompt, /STYLE FROM SNAPSHOT[\s\S]*LinkedIn: 1 posts/);
 
     const posts = await writePosts(hooks, prepared);
@@ -50,6 +52,8 @@ test('from brand to 3 posts: right platforms, own prompts, settings from the sna
         assert.match(prompt, /Show home gardeners how the right tool/);
         assert.doesNotMatch(posts[index].caption, /<|Opening shot|Sharper ending/);
         assert.match(posts[index].caption, /#Acme/);
+        assert.ok(prompt.includes(`STRICT BOSS INSTRUCTIONS: ${HOUSE_RULES}`));
+        assert.ok(posts[index].caption.includes(`\n\nLearn more: ${name === 'INSTAGRAM' ? '' : 'https://'}acme.example\n\n#`), posts[index].caption);
         assert.deepEqual(posts[index].imageText.headlines[0], { angle: 'pain', text: 'Your spade is slowing you down', cta: 'Check the weld' });
     }
     assert.ok(posts[0].caption.normalize('NFKC').startsWith(HOOKS[1]));
@@ -76,7 +80,7 @@ test('a stand-in hook never gets through: one new try, then failure', async () =
         'one hook missing': () => hooksAnswer(['Facebook', 'LinkedIn']),
         'wrong platform': () => hooksAnswer(['Facebook', 'LinkedIn', 'TikTok']),
         'empty hook': () => hooksAnswer(undefined, [HOOKS[0], ' ', HOOKS[2]]),
-        'same hook twice': () => hooksAnswer(undefined, [HOOKS[0], 'my spade broke, at 7 AM', HOOKS[2]]),
+        'same hook twice': () => hooksAnswer(undefined, [HOOKS[0], 'one spade broke, at 7 AM', HOOKS[2]]),
         'unfilled blank': () => hooksAnswer(undefined, [HOOKS[0], 'We asked [NUMBER] gardeners.', HOOKS[2]]),
     };
     for (const [name, hooks] of Object.entries(bad)) {
@@ -144,6 +148,25 @@ test('text that is not a clean post is never shown, whatever its score', async (
     await assert.rejects(writePosts(threePosts.slice(2), plan), /Facebook post failed: writer notes/);
     world.ai = answers({ post: () => 'I am sorry, I cannot assist' });
     await assert.rejects(writePosts(threePosts.slice(2), plan), /Facebook post failed/);
+});
+
+test('a made-up person counts as weak; in a hook it is worth one new try, not a failure', async () => {
+    const personal = "I've audited 40 garden sheds.";
+    let tries = 0;
+    world.ai = answers({ hooks: () => { tries += 1; return hooksAnswer(undefined, [tries === 1 ? personal : HOOKS[0], HOOKS[1], HOOKS[2]]); } });
+    assert.deepEqual((await planHooks(plan, mix(1, 1, 1))).map(({ title }) => title).sort(), [...HOOKS].sort());
+    assert.equal(tries, 2);
+    world.ai = answers({ hooks: () => hooksAnswer(undefined, [personal, HOOKS[1], HOOKS[2]]) });
+    assert.ok((await planHooks(plan, mix(1, 1, 1))).some(({ title }) => title === personal));
+
+    world.aiCalls = [];
+    const claim = `${BODY.split('\n\n').slice(0, -1).join('\n\n')}\n\nThe teams I advise do this.`;
+    world.ai = answers({ post: (call) => goodPost(call, calls('post').length === 1 ? { body: claim } : {}) });
+    const [good] = await writePosts([threePosts[0]], plan);
+    assert.deepEqual([good.quality, calls('post').length], ['ok', 2]);
+    assert.doesNotMatch(good.caption, /advise/);
+    world.ai = answers({ post: (call) => goodPost(call, { body: claim }) });
+    assert.equal((await writePosts([threePosts[0]], plan))[0].quality, 'low');
 });
 
 test('caption rules', () => {

@@ -4,6 +4,7 @@ import { getBrandContext } from '@/core/lib/ai/engine/rules/index_v2';
 import { CAMPAIGN_OBJECTIVES } from '@/core/lib/campaign-fields';
 import { campaignSetupChecks } from '@/core/lib/campaign-setup-checks';
 import { askForObject } from '@/lib/ai/ask.server';
+import { HOUSE_RULES } from '@/lib/campaign/house-rules';
 
 // The limits of KontentGro's Quick start form.
 const DESCRIPTION = { min: 40, max: 600 };
@@ -73,6 +74,7 @@ export async function writeBrief(brand, { goal, offer, action } = {}, now = new 
         audience_type: answer.audience_type,
         offering_type: answer.offering_type,
         claim_restrictions: answer.claim_restrictions,
+        custom_instructions: HOUSE_RULES,
         calendar_duration: '7 Days',
         min_age: 18,
         max_age: 65,

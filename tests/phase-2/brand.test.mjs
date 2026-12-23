@@ -8,6 +8,7 @@ import { brandAnswer, briefAnswer, resetWorld, world } from '../support/network.
 
 const { buildBrand } = await import('@/lib/brand/build-brand.server');
 const { checkCategory } = await import('@/lib/brand/category-check.server');
+const { HOUSE_RULES } = await import('@/lib/campaign/house-rules');
 const { writeBrief } = await import('@/lib/brand/auto-brief.server');
 const { saveFile } = await import('@/lib/storage.server');
 
@@ -78,7 +79,7 @@ test('the brief fills only what a person would, everything else is the form defa
     const campaign = await writeBrief(brand, {}, new Date('2026-12-31T23:30:00Z'));
     assert.deepEqual(campaign, {
         name: 'Acme Clinics - December 2026 Strategy', objective: 'Sales', description: briefAnswer().description, primary_cta: 'Shop the tools',
-        audience_description: 'Home gardeners in Indian cities', audience_type: 'B2C', offering_type: 'Product', claim_restrictions: '', calendar_duration: '7 Days',
+        audience_description: 'Home gardeners in Indian cities', audience_type: 'B2C', offering_type: 'Product', claim_restrictions: '', custom_instructions: HOUSE_RULES, calendar_duration: '7 Days',
         min_age: 18, max_age: 65, target_location: 'Worldwide', language: 'English', tone: 'Default Brand Tone', image_tone: 'auto',
     });
 });

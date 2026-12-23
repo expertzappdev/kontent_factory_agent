@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ASK_GOAL, ASK_TEMPLATE, answerAll, answers, asked, deliver, image, lead, minutesLater, pool, resumeCampaigns, runCampaign, said, say, send, settle, tap, text } from '../support/bot.mjs';
+import { ASK_GOAL, ASK_TEMPLATE, answerAll, answers, asked, deliver, image, lead, minutesLater, pool, posts, resumeCampaigns, runCampaign, said, say, send, settle, tap, text } from '../support/bot.mjs';
 import { brandAnswer, strategyAnswer, world } from '../support/network.mjs';
 
 const OFFER = '20% off on all spades until Sunday';
@@ -29,6 +29,7 @@ test('the answers reach the brief, the strategy, the hooks and the posts', async
     assert.equal((await lead()).step, 'preview_sent');
     for (const kind of ['brief', 'strategy', 'hooks', 'post']) assert.ok(promptOf(kind).includes(OFFER), kind);
     assert.ok(promptOf('post').includes('Call us today'));
+    assert.ok((await posts()).every(({ caption }) => /\n\nLearn more: (?:https:\/\/)?acme\.example\n\n#/.test(caption)));
     assert.equal(asked('strategy'), 1);
 });
 

@@ -41,7 +41,7 @@ async function take(brandId) {
     if (!affectedRows) return null;
     const [[row]] = await db.query(
         `SELECT c.id, c.brand_id, c.platform_mix_json, c.brief_json, c.posts_json, c.generation_attempts,
-           b.website_url, b.industry, b.description, b.profile_json, b.logo_path, b.template_image_path
+           b.website_url, b.website_domain, b.industry, b.description, b.profile_json, b.logo_path, b.template_image_path
          FROM campaigns c JOIN brands b ON b.id = c.brand_id WHERE c.brand_id = ? LIMIT 1`,
         [brandId],
     );
@@ -81,6 +81,8 @@ async function loadBrand(job) {
     const { brand, logo, needsDescription } = await buildBrand(homepage, { industry: job.industry || '' });
     // Without facts the profile only guesses, so the lead's own line is used, or the few words on the page.
     if (needsDescription) brand.description = job.description || visibleText(homepage.html) || brand.description;
+    // A page that did not open may be a typing mistake, and must not be printed in a post.
+    if (!job.website_domain) brand.website_url = '';
     const logoPath = logo ? await saveFile(job.brand_id, 'logo.png', logo) : null;
     const profile = JSON.stringify(brand);
     await save(job);

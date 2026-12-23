@@ -1,6 +1,7 @@
 import 'server-only';
 import { GatewayCircuitBreaker } from '@/core/lib/ai/engine/gateway-circuit-breaker';
 import { fetchActiveAIStrings, generateWithQualityControl } from '@/core/lib/ai/engine_v2';
+import { brokenRule, withWebsite } from '@/lib/campaign/house-rules';
 import { createLogger } from '@/lib/logger';
 
 const logger = createLogger({ area: 'write-post' });
@@ -39,12 +40,14 @@ async function writePost(post, { brand, campaign }, flags, circuitBreaker) {
     for (let attempt = 1; attempt <= 2; attempt += 1) {
         try {
             const draft = await generateWithQualityControl(post, campaign, brand, { circuitBreaker }, flags);
-            reason = captionProblem(post.type, draft.content);
-            const forbidden = forbiddenWordsIn(draft.content, brand);
-            const flagged = draft.flagged || forbidden.length > 0;
-            if (!reason) drafts.push({ ...draft, flagged });
+            const caption = withWebsite(draft.content, post.type, brand.website_url);
+            reason = captionProblem(post.type, caption);
+            const forbidden = forbiddenWordsIn(caption, brand);
+            const broken = brokenRule(caption);
+            const flagged = draft.flagged || forbidden.length > 0 || Boolean(broken);
+            if (!reason) drafts.push({ ...draft, content: caption, flagged });
             if (!reason && !flagged) break;
-            logger.warn('Post is weak', { platform: post.type, attempt, score: draft.humanScore, reason: reason || (forbidden.length ? `forbidden words: ${forbidden.join(', ')}` : 'low score') });
+            logger.warn('Post is weak', { platform: post.type, attempt, score: draft.humanScore, reason: reason || broken || (forbidden.length ? `forbidden words: ${forbidden.join(', ')}` : 'low score') });
         } catch (error) {
             reason = error.message;
             logger.warn('Post attempt failed', { platform: post.type, attempt, reason });
