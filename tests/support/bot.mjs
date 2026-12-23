@@ -75,7 +75,7 @@ export async function send(...messages) {
     for (const message of messages) { await deliver(message); await settle(); }
     return world.sent.slice(before).map(said);
 }
-export const said = ({ type, text: body, interactive, image: picture }) => (type === 'text' ? body.body : type === 'image' ? `[image] ${picture.caption}` : interactive.body.text);
+export const said = ({ type, text: body, interactive }) => (type === 'text' ? body.body : interactive.header ? `[image] ${interactive.body.text}` : interactive.body.text);
 export const lead = async (waId = LEAD) => (await pool.query('SELECT b.*, c.status AS campaign, c.platform_mix_json, c.posts_json, c.generation_attempts, c.generation_started_at, c.error FROM brands b LEFT JOIN campaigns c ON c.brand_id = b.id WHERE b.wa_id = ?', [waId]))[0][0];
 export const posts = async () => JSON.parse((await lead()).posts_json);
 export const asked = (kind) => world.aiCalls.filter((call) => call.kind === kind).length;

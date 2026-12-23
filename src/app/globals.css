@@ -40,5 +40,4 @@ input[type='datetime-local'] { display: block; width: 100%; margin-top: 4px; pad
 .bad { color: #b42318; }
 .busy { color: var(--brand); }
 .notice { padding: 12px 14px; border-radius: 10px; background: #fef3f2; color: #b42318; }
-.notice.ok { background: #ecfdf3; color: #067647; }
 :focus-visible { outline: 3px solid #b9aef5; outline-offset: 2px; }

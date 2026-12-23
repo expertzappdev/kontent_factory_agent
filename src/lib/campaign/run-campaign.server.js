@@ -1,18 +1,20 @@
 import 'server-only';
-import { FAILED, previewsDone, previewText, TAKING_LONGER } from '@/lib/bot/messages';
+import { FAILED, preview, previewsDone, TAKING_LONGER } from '@/lib/bot/messages';
 import { tell } from '@/lib/bot/tell.server';
 import { buildBrand } from '@/lib/brand/build-brand.server';
 import { visibleText } from '@/lib/brand/category-check.server';
 import { makeImages } from '@/lib/campaign/make-image.server';
 import { findUnsafe } from '@/lib/campaign/moderate.server';
 import { planHooks, prepareCampaign } from '@/lib/campaign/plan.server';
-import { makePreview } from '@/lib/campaign/preview.server';
+import { makePreview, uploadPreview } from '@/lib/campaign/preview.server';
 import { writePosts } from '@/lib/campaign/write-post.server';
 import { readHomepage } from '@/core/lib/brand/scrape.server';
 import { db } from '@/lib/db';
+import { shownPosts } from '@/lib/launch/schedule';
 import { createLogger } from '@/lib/logger';
+import { postText } from '@/lib/publish/post-text';
 import { readSavedFile, saveFile } from '@/lib/storage.server';
-import { sendButtons, sendImage, sendText, uploadMedia } from '@/lib/whatsapp/client.server';
+import { sendButtons, sendText } from '@/lib/whatsapp/client.server';
 
 const logger = createLogger({ area: 'run-campaign' });
 /** A run renews its lease every minute. One that is this old belonged to a server that stopped. */
@@ -179,13 +181,14 @@ async function makePosts(job, plan) {
 }
 
 async function sendPreviews(job, posts) {
-    const ready = posts.filter(({ status }) => status !== 'failed');
+    const ready = shownPosts(posts);
     for (const [index, post] of ready.entries()) {
         if (post.preview_sent) continue;
-        const text = previewText(post, index + 1, ready.length);
+        const { before, text, buttons } = preview(post, postText(post.caption, post.platform), index + 1, ready.length);
         const sent = await tell(job.brand_id, async (waId) => {
-            if (!post.preview_path) return sendText(waId, text);
-            return sendImage(waId, await uploadMedia(await readSavedFile(post.preview_path), 'image/jpeg', `preview-${post.idx}.jpg`), text);
+            const image = await uploadPreview(post);
+            for (const part of before) await sendText(waId, part);
+            await sendButtons(waId, text, buttons, image);
         });
         if (!sent) throw new LeadGone();
         post.preview_sent = true;
@@ -199,8 +202,7 @@ async function sendPreviews(job, posts) {
         [job.id, job.token],
     ));
     if (!affectedRows) throw new LeaseLost();
-    const { text, buttons } = previewsDone(ready.length);
-    await tellQuietly(job, (waId) => sendButtons(waId, text, buttons));
+    await tellQuietly(job, (waId) => sendText(waId, previewsDone(ready.length)));
 }
 
 /** For a message that must not turn finished or failed work into something else when WhatsApp is down. */

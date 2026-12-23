@@ -18,7 +18,7 @@ test('the whole conversation, from hello to 3 marked previews', async () => {
     const replies = await send({ id: id(), from: LEAD, type: 'interactive', interactive: { list_reply: { id: 'mix:l2i1f0', title: '2 LinkedIn + 1 Instagram' } } });
     assert.equal(replies[0], say.creating([{ platform: 'LinkedIn', count: 2 }, { platform: 'Instagram', count: 1 }]));
     assert.deepEqual(replies.slice(1, 4).map((reply) => reply.split('\n')[0]), ['[image] Post 1 of 3: LinkedIn', '[image] Post 2 of 3: LinkedIn', '[image] Post 3 of 3: Instagram']);
-    assert.equal(replies[4], say.previewsDone(3).text);
+    assert.equal(replies[4], say.previewsDone(3));
     assert.equal(replies.length, 5);
 
     const row = await lead();
@@ -29,7 +29,7 @@ test('the whole conversation, from hello to 3 marked previews', async () => {
     const saved = JSON.parse(row.posts_json);
     assert.ok(saved.every((post) => post.image_path && post.preview_path && post.checked && post.status === 'draft'));
     assert.deepEqual(await Promise.all(world.uploads.map(async (file) => (await sharp(file).metadata()).width)), [720, 720, 720]);
-    assert.deepEqual(await send(text('nice'), tap('mix:ok')), [say.PREVIEWS_SENT.text]);
+    assert.deepEqual(await send(text('nice'), tap('mix:ok')), [say.myPosts(saved).text]);
 });
 
 test('an ad lead gets the short hello, and a link in the first message is used at once', async () => {

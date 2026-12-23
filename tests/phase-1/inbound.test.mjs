@@ -90,10 +90,10 @@ test('different first messages at the same time: one lead, none lost', async () 
     assert.ok(rows.every((row) => row.rate_count === 8));
 });
 
-test('more than 10 a minute are dropped, others are not affected, and the window resets', async () => {
+test('more than 20 a minute are dropped, others are not affected, and the window resets', async () => {
     const { receive } = bot();
-    const flood = await receive(Array.from({ length: 12 }, (_, i) => textMessage(`f${i}`, 'hi')));
-    assert.deepEqual(flood, [...Array(10).fill('handled'), 'rate_limited', 'rate_limited']);
+    const flood = await receive(Array.from({ length: 22 }, (_, i) => textMessage(`f${i}`, 'hi')));
+    assert.deepEqual(flood, [...Array(20).fill('handled'), 'rate_limited', 'rate_limited']);
     assert.deepEqual(await receive([textMessage('o', 'hi', '447700900123')]), ['handled']);
     await pool.query('UPDATE brands SET rate_window_start = UTC_TIMESTAMP(6) - INTERVAL 61 SECOND');
     assert.deepEqual(await receive([textMessage('later', 'hi')]), ['handled']);
@@ -104,7 +104,7 @@ test('STOP and START: one reply each, silence in between, and STOP works during 
     assert.deepEqual(await receive([textMessage('1', 'hi'), textMessage('2', ' stop '), textMessage('3', 'STOP'), textMessage('4', 'my posts?'), textMessage('5', 'start'), textMessage('6', 'hello')]),
         ['handled', 'opted_out', 'opted_out', 'ignored_opted_out', 'opted_in', 'handled']);
     assert.deepEqual(sent, [OPT_OUT_REPLY, OPT_IN_REPLY]);
-    await receive(Array.from({ length: 12 }, (_, i) => textMessage(`f${i}`, 'hi')));
+    await receive(Array.from({ length: 22 }, (_, i) => textMessage(`f${i}`, 'hi')));
     assert.deepEqual(await receive([textMessage('7', 'STOP')]), ['opted_out']);
     assert.ok((await brands())[0].opted_out_at);
 });

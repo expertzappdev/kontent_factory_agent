@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS brands (
 --    platform_mix_json: [{"platform":"LinkedIn","count":1}, ...], total 3, only enabled platforms.
 --    posts_json: 3 x {idx, platform, hook, caption, image_path, preview_path, image_size, quality: ok|low,
 --      scheduled_at, status: draft|scheduled|publishing|published|failed|needs_check,
---      publish_started_at, platform_post_id, platform_post_url, error}
+--      time_zone (when the time was chosen in the chat), publish_started_at, platform_post_id, platform_post_url, error}
 --    version: optimistic lock for posts_json. next_publish_at: earliest due post, for the cron.
 CREATE TABLE IF NOT EXISTS campaigns (
   id                     CHAR(36)     NOT NULL,

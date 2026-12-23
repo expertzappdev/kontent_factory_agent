@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { previewText } from '@/lib/bot/messages';
+import { preview } from '@/lib/bot/messages';
 import { findWebsite, isBlockedHost, websiteKey } from '@/lib/bot/website';
 import { enabledPlatforms, mixOptions } from '@/lib/campaign/platforms';
 import { makePreview } from '@/lib/campaign/preview.server';
@@ -43,7 +43,7 @@ test('platform choices fit a WhatsApp list, always add up to 3, and follow the s
     for (const wrong of ['tiktok', 'linkedin,facebok', ',']) assert.throws(() => enabledPlatforms(wrong), /LAUNCH_CHANNELS/);
 });
 
-test('the preview is small, has our logo in the bottom right corner only, and shows the start of the caption', async () => {
+test('the preview is small, and has our logo in the bottom right corner only', async () => {
     for (const [width, height, background] of [[1080, 1350, '#ffffff'], [1024, 1024, '#111111'], [1792, 1008, '#3366cc']]) {
         const preview = await makePreview(await sharp({ create: { width, height, channels: 3, background } }).png().toBuffer());
         const small = { width: 720, height: Math.round(720 * height / width) };
@@ -55,7 +55,18 @@ test('the preview is small, has our logo in the bottom right corner only, and sh
         assert.ok(await contrast({ left: 0, top: 0, width: 720, height: corner.top }) < 1, 'nothing above it');
         assert.ok(await contrast({ left: 0, top: 0, width: corner.left, height: small.height }) < 1, 'nothing left of it');
     }
-    const text = previewText({ platform: 'LinkedIn', caption: 'One\n\nTwo\nThree\nFour is hidden' }, 1, 3);
-    assert.equal(text, 'Post 1 of 3: LinkedIn\n\nOne\nTwo\nThree…');
-    assert.ok(previewText({ platform: 'Facebook', caption: 'word '.repeat(900) }, 1, 3).length < 340);
+});
+
+test('a post comes with its full text: above the buttons when it fits there, otherwise in messages before them', () => {
+    const post = { idx: 3, platform: 'LinkedIn', status: 'draft' };
+    const short = preview(post, 'One\n\nTwo', 2, 3);
+    assert.deepEqual([short.before, short.text], [[], 'Post 2 of 3: LinkedIn\n\nOne\n\nTwo']);
+    assert.deepEqual(short.buttons.map(({ id, title }) => [id, title]), [['post:send:3', 'Post now'], ['post:plan:3', 'Schedule']]);
+    for (const size of [1001, 1002, 1003, 4073, 4074, 5000, 9000]) {
+        const text = 'word '.repeat(size / 5).trim().padEnd(size, 'x');
+        const { before, text: body } = preview(post, text, 2, 3);
+        assert.ok(body.length <= 1024 && before.every((part) => part.length <= 4096), String(size));
+        assert.equal([...before, ...(before.length ? [] : [body])].join(' '), `Post 2 of 3: LinkedIn\n\n${text}`, 'nothing is lost');
+    }
+    assert.ok(preview(post, 'x'.repeat(9000), 1, 1).before.every((part) => part.length <= 4096), 'also without a single space');
 });

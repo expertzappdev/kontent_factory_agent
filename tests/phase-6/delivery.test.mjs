@@ -50,13 +50,13 @@ test('no image: LinkedIn and Facebook go out as text with quality low, Instagram
     await minutesLater(5);
     const before = world.sent.length;
     assert.deepEqual(await resumeCampaigns(), ['ready']);
-    assert.deepEqual(world.sent.slice(before).map((message) => said(message).split('\n')[0]), ['Post 1 of 2: LinkedIn', 'Post 2 of 2: Facebook', say.previewsDone(2).text]);
+    assert.deepEqual(world.sent.slice(before).map((message) => said(message).split('\n')[0]), ['Post 1 of 2: LinkedIn', 'Post 2 of 2: Facebook', say.previewsDone(2).split('\n')[0]]);
     assert.deepEqual((await posts()).map(({ status, quality }) => [status, quality]), [['draft', 'low'], ['failed', (await posts())[1].quality], ['draft', 'low']]);
 });
 
 test('WhatsApp fails halfway: the retry sends only the previews that are missing', async () => {
     await toPlatforms();
-    world.send = ({ image: picture }) => !picture?.caption.startsWith('Post 2');
+    world.send = ({ interactive }) => !interactive?.body.text.startsWith('Post 2');
     await send(tap('mix:ok'));
     world.send = () => true;
     await minutesLater(5);
@@ -79,5 +79,22 @@ test('STOP while the posts are being made: nothing more is sent; after START the
     assert.deepEqual(await resumeCampaigns(), []);
     await send(text('START'));
     assert.deepEqual(await resumeCampaigns(), ['ready']);
-    assert.equal(world.sent.map(said).at(-1), say.previewsDone(3).text);
+    assert.equal(world.sent.map(said).at(-1), say.previewsDone(3));
+});
+
+test('a long post arrives as a text message, and then the picture with the buttons', async () => {
+    await toPlatforms();
+    world.send = ({ interactive }) => !interactive?.header;
+    await send(tap('mix:ok'));
+    world.send = () => true;
+    const saved = await posts();
+    saved[0].caption = `The first line\n\n${'A long story. '.repeat(150)}The end.`;
+    await pool.query('UPDATE campaigns SET posts_json = ?', [JSON.stringify(saved)]);
+    await minutesLater(5);
+    const before = world.sent.length;
+    assert.deepEqual(await resumeCampaigns(), ['ready']);
+    const [first, second] = world.sent.slice(before);
+    assert.equal(first.text.body, `Post 1 of 3: LinkedIn\n\n${saved[0].caption}`);
+    assert.match(said(second), /^\[image\] Post 1 of 3: LinkedIn\n\nThe full text is in the message above\.$/);
+    assert.deepEqual(second.interactive.action.buttons.map(({ reply }) => reply.title), ['Post now', 'Schedule']);
 });

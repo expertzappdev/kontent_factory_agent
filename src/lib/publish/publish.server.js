@@ -6,7 +6,7 @@ import { db } from '@/lib/db';
 import { createLogger } from '@/lib/logger';
 import { disconnect, sendPost } from '@/lib/publish/platforms.server';
 import { PublishError } from '@/lib/publish/publish-error';
-import { sendTemplate, sendText } from '@/lib/whatsapp/client.server';
+import { sendButtons, sendTemplate, sendText } from '@/lib/whatsapp/client.server';
 
 const logger = createLogger({ area: 'publish' });
 const BATCH = 20;
@@ -14,10 +14,13 @@ const MAX_ATTEMPTS = 3;
 const RETRY_AFTER_MS = 5 * 60_000;
 
 /** News about a post. Days later WhatsApp takes only an approved template, and we have one: for a post that is live. */
-async function tellNews(brandId, text, live) {
+async function tellNews(brandId, news, live) {
+    const { text = news, buttons } = news;
     try {
         await tell(brandId, async (waId, { canChat, name }) => {
-            if (canChat) await sendText(waId, text);
+            if (canChat && buttons) await sendButtons(waId, text, buttons);
+            // With the picture and text of the post under its link, as when somebody shares it.
+            else if (canChat) await sendText(waId, text, { previewUrl: Boolean(live) });
             else if (live) await sendTemplate(waId, 'post_live', 'en', [{ type: 'body', parameters: [name, live.platform, live.url].map((value) => ({ type: 'text', text: value })) }]);
             else logger.warn('No template for this news, so the lead was not told', { brandId });
         });

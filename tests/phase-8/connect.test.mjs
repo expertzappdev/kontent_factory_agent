@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BASE, DAY, connect, connectMeta, metaCallbackRoute, metaConnectRoute, openPage, pickPage, readyLead, request, row, sign, where } from '../support/launch.mjs';
 import { SCOPES, graphError, page } from '../support/fake-meta.mjs';
+import { said } from '../support/bot.mjs';
 import { world } from '../support/network.mjs';
 
 const notice = (name) => `${BASE}/launch?notice=${name}`;
@@ -99,6 +100,7 @@ test('a permission that was switched off: the other platform still works', async
     const lead = await visitor();
     world.meta = { ...onlyPages(page('p1', 'Acme', 'acme')), ...without('instagram_content_publish') };
     assert.equal(await connectMeta(lead.cookie), notice('meta_partial'));
+    assert.match(said(world.sent.at(-1)), /^\[image\] Facebook \(Acme\) is connected\./, 'the bot names only the account that works');
     assert.deepEqual(await saved(lead), { page: 'p1', ig: null, facebook: true, instagram: false });
     world.meta = { ...onlyPages(page('p1', 'Acme', 'acme')), ...without('pages_manage_posts') };
     assert.equal(await connectMeta(lead.cookie), notice('meta_partial'));

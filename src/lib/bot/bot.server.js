@@ -4,6 +4,7 @@ import { after } from 'next/server';
 import { UnsafeUrlError } from '@/core/lib/utils/safe-fetch.server';
 import { readHomepage } from '@/core/lib/brand/scrape.server';
 import * as say from '@/lib/bot/messages';
+import { answerReady } from '@/lib/bot/posting.server';
 import { tell } from '@/lib/bot/tell.server';
 import { findWebsite, hostOf, isBlockedHost, websiteKey } from '@/lib/bot/website';
 import { checkCategory } from '@/lib/brand/category-check.server';
@@ -12,14 +13,12 @@ import { runCampaign } from '@/lib/campaign/run-campaign.server';
 import { prepareTemplate } from '@/lib/campaign/template-image.server';
 import { db } from '@/lib/db';
 import { createLogger } from '@/lib/logger';
-import { createLaunchLink } from '@/lib/launch/link.server';
 import { saveFile } from '@/lib/storage.server';
 import { trialEnd } from '@/lib/trial';
-import { downloadMedia, sendButtons, sendLink, sendList, sendText } from '@/lib/whatsapp/client.server';
+import { downloadMedia, sendButtons, sendList, sendText } from '@/lib/whatsapp/client.server';
 
 const logger = createLogger({ area: 'bot' });
 const MIN_DESCRIPTION = 10;
-const ASKS_LINK = /^\W*(?:new\s+)?link\W*$/i;
 const SKIP = /^\s*(?:skip|no|none|no image)[.!]?\s*$/i;
 
 const tellText = (lead, text) => tell(lead.id, (waId) => sendText(waId, text));
@@ -155,16 +154,6 @@ async function answerPlatforms(lead, message, background) {
     await tell(lead.id, (waId) => sendList(waId, text, button, rows));
 }
 
-/** The posts are made: the lead gets a link to the page where they are posted, as often as they ask. */
-async function answerReady(lead, message) {
-    if (message.buttonId === 'post:now' || (message.type === 'text' && ASKS_LINK.test(message.text))) {
-        const url = await createLaunchLink(lead.id);
-        await tell(lead.id, (waId) => sendLink(waId, say.LAUNCH_LINK.text, say.LAUNCH_LINK.button, url));
-        return;
-    }
-    await tellButtons(lead, ['scheduled', 'live'].includes(lead.step) ? say.POSTS_PLANNED : say.PREVIEWS_SENT);
-}
-
 const steps = {
     async started(lead, message, background) {
         if (!await move(lead, ['started'], 'awaiting_website')) return;
@@ -188,14 +177,14 @@ const steps = {
         else await tellButtons(lead, message.type === 'text' ? say.ASK_TEMPLATE : say.BAD_TEMPLATE);
     },
     awaiting_platforms: answerPlatforms,
-    generating: (lead, message) => (message.type === 'image' ? undefined : tellText(lead, say.STILL_CREATING)),
+    generating: (lead, message) => (message.type === 'image' ? undefined : tellText(lead, message.buttonId ? say.NEARLY_READY : say.STILL_CREATING)),
     preview_sent: answerReady,
     link_opened: answerReady,
     connected: answerReady,
     scheduled: answerReady,
     live: answerReady,
 };
-const BUTTON_STEPS = { template: ['awaiting_template'], mix: ['awaiting_platforms'], post: ['preview_sent', 'link_opened', 'connected', 'scheduled', 'live'] };
+const BUTTON_STEPS = { template: ['awaiting_template'], mix: ['awaiting_platforms'], post: ['generating', 'preview_sent', 'link_opened', 'connected', 'scheduled', 'live'] };
 
 /** Answers one message from a lead. `background` runs work after the reply; in the app it is Next's `after`. */
 export async function handleMessage({ brand, message }, background = after) {

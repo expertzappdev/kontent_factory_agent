@@ -1,3 +1,4 @@
+import { tellConnected } from '@/lib/bot/posting.server';
 import { db } from '@/lib/db';
 import { backToPage, leadFromRequest } from '@/lib/launch/session.server';
 import { finishLogin } from '@/lib/linkedin/linkedin.server';
@@ -31,5 +32,6 @@ export async function GET(request) {
         logger.error('LinkedIn login failed', { brandId: lead.id, error: error.message });
         return backToPage('linkedin_failed');
     }
+    await tellConnected(lead.id, ['LinkedIn'], lead.tapped);
     return backToPage('linkedin_connected');
 }

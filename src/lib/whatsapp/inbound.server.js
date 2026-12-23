@@ -8,7 +8,7 @@ import { sendText as defaultSendText } from '@/lib/whatsapp/client.server';
 
 const defaultLogger = createLogger({ module: 'whatsapp-inbound' });
 
-export const RATE_LIMIT_PER_MINUTE = 10;
+export const RATE_LIMIT_PER_MINUTE = 20; // Scheduling 3 posts alone takes 9 quick taps.
 export const MAX_TEXT_CHARS = 1000;
 
 const OPT_OUT_WORDS = new Set(['STOP', 'STOP ALL', 'UNSUBSCRIBE', 'OPT OUT', 'OPTOUT']);

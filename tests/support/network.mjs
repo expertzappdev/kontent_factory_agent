@@ -12,7 +12,7 @@ export function resetWorld() {
     // linkedin: call name (token, member, register, upload, create) -> a Response, or throw for a lost answer. Its calls are kept in linkedinCalls.
     // meta and metaCalls: the same for Facebook and Instagram, see fake-meta.mjs.
     // notion: call -> a Response, or throw. notionPages: page id -> properties.
-    // unsafe: caption -> what the safety check finds, or ''. media: WhatsApp media id -> bytes. send: WhatsApp message -> false when Meta refuses it.
+    // unsafe: caption -> what the safety check finds, or ''. media: WhatsApp media id -> bytes. send: WhatsApp message -> true, or false or a status when it is not taken.
     Object.assign(world, { pages: {}, search: () => [], ai: () => { throw new Error('No AI answer set'); }, picture: () => { throw new Error('No image set'); }, review: () => 'none', unsafe: () => '', media: {}, linkedin: {}, linkedinCalls: [], meta: {}, metaCalls: [], notion: null, notionPages: new Map(), notionCalls: [], send: () => true, sent: [], uploads: [], checked: [], pictures: [], reviews: [], requests: [], searches: [], aiCalls: [] });
 }
 resetWorld();
@@ -76,7 +76,8 @@ async function whatsappReply(url, { method = 'GET', body } = {}) {
     if (url.startsWith('https://lookaside.')) return new Response(world.media[url.split('/').at(-1)]);
     if (url.endsWith('/messages')) {
         const message = JSON.parse(body);
-        if (!world.send(message)) return Response.json({ error: { message: 'Meta is down', code: 1 } }, { status: 500 });
+        const answer = world.send(message);
+        if (answer !== true) return Response.json({ error: { message: 'Refused', code: 1 } }, { status: answer || 500 });
         world.sent.push(message);
         return Response.json({ messages: [{ id: `out-${world.sent.length}` }] });
     }

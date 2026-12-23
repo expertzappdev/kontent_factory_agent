@@ -25,6 +25,9 @@ test('the built app: open the link, connect LinkedIn, schedule, and the first po
             assert.deepEqual([page.status, page.headers.get('referrer-policy'), page.headers.get('x-frame-options')], [200, 'same-origin', 'DENY']);
             assert.match(await page.text(), /Continue/);
         }
+        const direct = await (await go(`/launch?t=${token}&connect=LinkedIn`)).text();
+        assert.ok(direct.includes('Continue to LinkedIn') && direct.includes('name="connect" value="LinkedIn"'));
+        assert.doesNotMatch(await (await go(`/launch?t=${token}&connect=evil`)).text(), /Continue to/);
         const claimed = await go('/api/launch/claim', { method: 'POST', body: new URLSearchParams({ t: token }) });
         assert.deepEqual([claimed.status, claimed.headers.get('location')], [303, `${APP_URL}/launch`]);
         const cookie = claimed.headers.get('set-cookie').split(';')[0];
@@ -38,6 +41,9 @@ test('the built app: open the link, connect LinkedIn, schedule, and the first po
         const login = new URL((await go('/api/linkedin/connect', { cookie })).headers.get('location'));
         const back = await go(`/api/linkedin/callback?${new URLSearchParams({ code: 'x', state: login.searchParams.get('state') })}`, { cookie });
         assert.equal(back.headers.get('location'), `${APP_URL}/launch?notice=linkedin_connected`);
+        const done = await (await go('/launch?notice=linkedin_connected', { cookie })).text();
+        assert.ok(done.includes('LinkedIn (lead@e2e.example) is connected.') && !done.includes('Opening line'));
+        assert.match(done, /<meta http-equiv="refresh" content="2;url=whatsapp:\/\/send\?phone=15550001111"/i);
 
         const save = (body, options) => go('/api/launch/schedule', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, ...options });
         const page = await (await go('/launch', { cookie })).text();
@@ -56,9 +62,10 @@ test('the built app: open the link, connect LinkedIn, schedule, and the first po
 
         const sent = () => fs.readFileSync(process.env.SENT_FILE, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
         const news = () => sent().filter(({ to }) => to === '447700900777');
-        for (let attempt = 0; attempt < 50 && !news().length; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 100));
-        assert.match(news()[0].text.body, /live: https:\/\/www\.linkedin\.com\/feed\/update\/urn:li:share:e2e/);
-        const published = sent().filter(({ author }) => author === 'urn:li:person:e2e');
+        for (let attempt = 0; attempt < 50 && news().length < 3; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+        assert.match(news()[0].interactive.body.text, /^LinkedIn \(lead@e2e\.example\) is connected\./);
+        assert.match(news()[2].text.body, /live: https:\/\/www\.linkedin\.com\/feed\/update\/urn:li:share:e2e/);
+        const published = sent().filter(({ author, specificContent }) => author === 'urn:li:person:e2e' && JSON.stringify(specificContent).includes('Opening line'));
         assert.deepEqual(published.map(({ specificContent }) => specificContent['com.linkedin.ugc.ShareContent'].media[0].media), ['urn:li:digitalmediaAsset:e2e']);
         assert.match(await (await go('/launch', { cookie })).text(), /Opening line 1/);
     } finally {

@@ -1,4 +1,5 @@
 import 'server-only';
+import { tellConnected } from '@/lib/bot/posting.server';
 import { db } from '@/lib/db';
 import { finishMetaLogin, grantedScopes, listPages } from '@/lib/meta/graph.server';
 import { decrypt, encrypt } from '@/lib/secrets.server';
@@ -30,6 +31,7 @@ async function savePage(lead, { token, expiresAt, usable }, page) {
            step = IF(step IN ('preview_sent', 'link_opened'), 'connected', step), updated_at = UTC_TIMESTAMP(6) WHERE id = ?`,
         [encrypt(token), expiresAt, page.id, page.name.slice(0, 190), encrypt(page.token), instagram ? page.instagram.id : null, instagram ? page.instagram.username : null, facebook, Boolean(instagram), lead.id],
     );
+    await tellConnected(lead.id, metaPlatforms(lead), lead.tapped);
     if (usable.length < metaPlatforms(lead).length) return 'meta_partial';
     return usable.includes('Instagram') && !instagram ? 'instagram_missing' : 'meta_connected';
 }

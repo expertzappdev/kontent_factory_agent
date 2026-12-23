@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { beforeEach } from 'node:test';
 import { pool, say } from './bot.mjs';
+import { world } from './network.mjs';
 
 export const BASE = 'https://go.example';
 Object.assign(process.env, { PUBLIC_BASE_URL: BASE, LAUNCH_COOKIE_SECRET: 'a'.repeat(64), TOKEN_ENCRYPTION_KEY: 'b'.repeat(64), LINKEDIN_CLIENT_ID: 'client', LINKEDIN_CLIENT_SECRET: 'hidden', META_APP_ID: 'meta-app', META_APP_SECRET: 'meta-hidden' });
@@ -53,7 +54,8 @@ export const statuses = async (lead) => (await row(lead)).posts.map(({ status })
 
 export const request = (path, { cookie, origin, method, body, headers } = {}) => new Request(`${BASE}${path}`, { method, body, headers: { ...headers, ...(cookie && { cookie }), ...(origin && { origin }) } });
 export const claim = (link, origin = BASE) => claimRoute(request('/api/launch/claim', { method: 'POST', origin, body: new URLSearchParams({ t: new URL(link).searchParams.get('t') }) }));
-export const cookieOf = (response) => response.headers.get('set-cookie')?.split(';')[0];
+/** The cookies a browser would send back: the session and the tapped post. Undefined without a session. */
+export const cookieOf = (response) => response.headers.getSetCookie().map((cookie) => cookie.split(';')[0]).join('; ') || undefined;
 export const where = (response) => response.headers.get('location');
 /** Opens a new link for the lead and returns the session cookie. */
 export async function openPage(lead) {
@@ -70,7 +72,9 @@ export async function connect(cookie, answer = 'code=good') {
 export async function connectedLead(options) {
     const lead = await readyLead(options);
     const cookie = await openPage(lead);
+    const before = world.sent.length;
     assert.equal(await connect(cookie), `${BASE}/launch?notice=linkedin_connected`);
+    world.sent.length = before; // What the bot says about the login has its own tests.
     return { ...lead, cookie };
 }
 /** The whole Meta login. Returns where the lead ends up. */
@@ -81,7 +85,7 @@ export async function connectMeta(cookie, answer = 'code=good') {
 export const pickPage = async (cookie, page, origin = BASE) => pageRoute(request('/api/meta/page', { method: 'POST', cookie, origin, body: new URLSearchParams({ page }) }));
 /** The Schedule button: `times` is { idx: time }, null for now. In the app the route does this and then starts publishing. */
 export async function schedule({ cookie }, times) {
-    await saveSchedule(await findLead(cookie.split('=')[1]), Object.entries(times).map(([idx, at]) => ({ idx: Number(idx), at })));
+    await saveSchedule(await findLead(/kg_launch=([^;]+)/.exec(cookie)[1]), Object.entries(times).map(([idx, at]) => ({ idx: Number(idx), at })));
 }
 /** Puts times on the posts directly, as if the lead had saved them earlier, and lets the clock run on. */
 export async function plan(lead, times) {

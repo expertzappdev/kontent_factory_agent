@@ -13,15 +13,15 @@ export function publicUrl(path) {
     return new URL(path, base).href;
 }
 
-/** A new link to the posting page. It works once, for 15 minutes, and replaces the lead's earlier link. */
-export async function createLaunchLink(brandId) {
+/** A new link to the posting page, or straight to the login that one post needs. It works once, for 15 minutes, and replaces the lead's earlier link. */
+export async function createLaunchLink(brandId, { connect, post } = {}) {
     const token = crypto.randomBytes(32).toString('base64url');
     await db.query(
         `UPDATE brands SET launch_token_hash = ?, launch_token_expires_at = UTC_TIMESTAMP(6) + INTERVAL ? MINUTE, launch_token_used_at = NULL,
            updated_at = UTC_TIMESTAMP(6) WHERE id = ?`,
         [hash(token), LINK_MINUTES, brandId],
     );
-    return publicUrl(`/launch?t=${token}`);
+    return publicUrl(`/launch?${new URLSearchParams({ t: token, ...(connect && { connect }), ...(post && { post }) })}`);
 }
 
 /** Whether the link still works. Looking does not use it up, because WhatsApp and virus scanners open links too. */

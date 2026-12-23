@@ -37,8 +37,9 @@ test('the built app: connect Facebook, choose a Page, and the post goes out', as
         assert.deepEqual(await (await go('/api/launch/schedule', { method: 'POST', cookie, body, headers: { 'content-type': 'application/json' } })).json(), { ok: true });
         const sent = () => fs.readFileSync(process.env.SENT_FILE, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
         const news = () => sent().filter(({ to: number }) => number === waId);
-        for (let attempt = 0; attempt < 50 && !news().length; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 100));
-        assert.match(news()[0].text.body, /Your Facebook post is live: https:\/\/www\.facebook\.com\//);
+        for (let attempt = 0; attempt < 50 && news().length < 3; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+        assert.match(news()[0].interactive.body.text, /^Facebook \(Beta\) is connected\.\n\nPost 2 \(Facebook\)/);
+        assert.match(news()[2].text.body, /Your Facebook post is live: https:\/\/www\.facebook\.com\//);
         assert.deepEqual(sent().filter(({ photoOn }) => photoOn), [{ photoOn: 'p2', caption: 'Meta line 2\n\nBody' }]);
         assert.equal((await go('/media/x.jpg')).status, 404);
     } finally {

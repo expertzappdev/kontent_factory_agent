@@ -67,9 +67,15 @@ A crontab on the server must call this every 5 minutes. It publishes the posts t
 */5 * * * * curl -fsS -X POST -H "Authorization: Bearer <CRON_SECRET>" https://<app>/api/cron/tick
 ```
 
+## Posting from the chat
+
+Every post arrives with its full text and the buttons [Post now] and [Schedule]. `src/lib/bot/posting.server.js` answers them. A button carries everything it needs in its id (`post:at:2:Asia/Kolkata:1798108200`), so nothing is kept between two taps, and every tap is checked against the database again. The website is needed only to log in: the bot sends a [Connect LinkedIn] link, and after the login it writes in the chat which account is connected and shows the tapped post again with its buttons. When a post is out or has a time, `sendNext` brings the next one, until every post is live or scheduled. The page opens WhatsApp by itself after 2 seconds. Some phones ask first, so it also has a button.
+
+`src/lib/launch/chat-times.js` holds the days and times to choose from. The time zone comes from the country code of the lead's number. A country with several zones is asked once, and the answer is saved with the post (`time_zone` in `posts_json`). For a country that is not in the list, the lead chooses the time on the posting page.
+
 ## The posting page
 
-[Post now] on WhatsApp, or the word "link", gives a link to `/launch` that works once, for 15 minutes. The Continue button swaps it for a signed cookie that lasts until the trial ends, 7 days after the lead's first message. Every page and route gets its lead from that cookie only (`src/lib/launch/session.server.js`).
+The word "link" on WhatsApp gives a link to `/launch`, where the lead can do the same and choose any time. A link works once, for 15 minutes. With `&connect=LinkedIn` it goes straight to that login. The Continue button swaps it for a signed cookie that lasts until the trial ends, 7 days after the lead's first message. Every page and route gets its lead from that cookie only (`src/lib/launch/session.server.js`).
 
 `src/lib/launch/schedule.js` holds the rules for posting times. `src/lib/publish/publish.server.js` sends due posts. It marks a post as `publishing` first, and only the run whose save succeeds sends it. When the platform's answer is lost, or the server stops halfway, the post becomes `needs_check` and is never sent again, because it may already be live. Look at the lead's profile and the log then.
 

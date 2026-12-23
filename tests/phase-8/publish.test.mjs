@@ -32,7 +32,7 @@ test('all three platforms: LinkedIn now, the others later, each on its own accou
         ['published', 'p1_1', 'https://www.facebook.com/p1_1/x'],
     ]);
     assert.equal(status, 'completed');
-    assert.deepEqual(world.sent.slice(1).map(said), [say.postLive('Instagram', 'https://www.instagram.com/p/igpost-1/', false), say.postLive('Facebook', 'https://www.facebook.com/p1_1/x', true)]);
+    assert.deepEqual(world.sent.slice(-2).map(said), [say.postLive('Instagram', 'https://www.instagram.com/p/igpost-1/', false), say.postLive('Facebook', 'https://www.facebook.com/p1_1/x', true)]);
 
     const [photo] = calls('photo');
     assert.deepEqual([photo.path, photo.auth, photo.body.caption], ['p1/photos', 'Bearer token-of-p1', posts[2].caption]);
@@ -123,7 +123,7 @@ test('one ended login does not stop the other platforms', async () => {
     const found = await row(lead);
     assert.deepEqual([found.instagram_connected_at, found.meta_user_token_enc], [null, null]);
     assert.ok(found.facebook_connected_at && found.linkedin_connected_at);
-    assert.ok(world.sent.map(said).includes(say.reconnect('Instagram')));
+    assert.ok(world.sent.map(said).includes(say.reconnect('Instagram').text));
     world.meta = {};
     assert.match(await connectMeta(lead.cookie), /pages$/);
     await pickPage(lead.cookie, 'p1');
@@ -149,5 +149,5 @@ test('days later the template names the platform', async () => {
     const lead = await metaLead(['Facebook', 'Facebook', 'Facebook'], { ageDays: 3, lastMessage: 2 });
     await plan(lead, [inDays(-1)]);
     await publishDue();
-    assert.deepEqual(world.sent[0].template.components[0].parameters.map(({ text }) => text), ['Asha', 'Facebook', 'https://www.facebook.com/p1_1/x']);
+    assert.deepEqual(world.sent.at(-1).template.components[0].parameters.map(({ text }) => text), ['Asha', 'Facebook', 'https://www.facebook.com/p1_1/x']);
 });

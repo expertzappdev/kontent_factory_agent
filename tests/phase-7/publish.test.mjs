@@ -29,6 +29,7 @@ test('the lead schedules: the first post is live at once, the others wait for th
     assert.deepEqual([saved.posts[0].status, saved.posts[0].platform_post_id, saved.posts[0].platform_post_url], ['published', 'urn:li:share:1', `${LIVE}1`]);
     assert.deepEqual([saved.step, saved.status, saved.campaign, saved.next_publish_at.toISOString()], ['live', 'active', 'scheduled', times[1]]);
     assert.deepEqual(world.sent.map(said), [say.postLive('LinkedIn', `${LIVE}1`, false)]);
+    assert.equal(world.sent[0].text.preview_url, true, 'WhatsApp shows the post under its link');
 
     // What LinkedIn got: the lead's image, the approved text, as the lead, in public.
     const [create] = calls('create');
@@ -189,7 +190,7 @@ test('the login ended: posts wait, the lead connects again and goes on', async (
         const saved = await row(lead);
         assert.deepEqual(saved.posts.map(({ status, scheduled_at: at }) => [status, at]), Array(3).fill(['draft', undefined]), end);
         assert.deepEqual([saved.linkedin_token_enc, saved.linkedin_connected_at, saved.next_publish_at], [null, null, null]);
-        assert.deepEqual(world.sent.slice(sent).map(said), [say.reconnect('LinkedIn')]);
+        assert.deepEqual(world.sent.slice(sent).map(said), [say.reconnect('LinkedIn').text]);
         await assert.rejects(schedule(lead, { 1: null, 2: inDays(1), 3: inDays(2) }), /out of date/);
         await connect(lead.cookie);
         await schedule(lead, { 1: null, 2: inDays(1), 3: inDays(2) });

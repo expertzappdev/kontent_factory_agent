@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import PlatformLogo from '@/app/launch/platform-logo';
+import { LOGIN } from '@/lib/launch/login';
 import { openPosts, suggestTime } from '@/lib/launch/schedule';
 
 const POLL_MS = 4000;
@@ -15,9 +16,6 @@ const toField = (time) => {
     return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}`;
 };
 const toText = (time) => new Date(time).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-
-/** LinkedIn has its own login, Facebook and Instagram share one. */
-const LOGIN = { LinkedIn: '/api/linkedin/connect', Instagram: '/api/meta/connect', Facebook: '/api/meta/connect' };
 
 /** Logo, platform and the account that this post goes to. */
 function Header({ platform, account }) {

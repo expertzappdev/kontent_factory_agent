@@ -89,19 +89,16 @@ export function sendText(to, text, { previewUrl = false } = {}) {
     return postMessage({ to, type: 'text', text: { body: String(text).slice(0, 4096), preview_url: previewUrl } });
 }
 
-export function sendImage(to, mediaId, caption = '') {
-    const image = { id: mediaId };
-    if (caption) image.caption = String(caption).slice(0, 1024);
-    return postMessage({ to, type: 'image', image });
-}
+const imageHeader = (imageId) => imageId && { header: { type: 'image', image: { id: imageId } } };
 
-/** Up to 3 reply buttons: [{ id, title }] (title max 20 chars). */
-export function sendButtons(to, bodyText, buttons) {
+/** Up to 3 reply buttons: [{ id, title }] (title max 20 chars), under an uploaded image when there is one. */
+export function sendButtons(to, bodyText, buttons, imageId) {
     return postMessage({
         to,
         type: 'interactive',
         interactive: {
             type: 'button',
+            ...imageHeader(imageId),
             body: { text: String(bodyText).slice(0, 1024) },
             action: {
                 buttons: buttons.slice(0, 3).map((button) => ({
@@ -126,13 +123,14 @@ export function sendList(to, bodyText, button, rows) {
     });
 }
 
-/** One button that opens a web page (title max 20 chars). */
-export function sendLink(to, bodyText, title, url) {
+/** One button that opens a web page (title max 20 chars), under an uploaded image when there is one. */
+export function sendLink(to, bodyText, title, url, imageId) {
     return postMessage({
         to,
         type: 'interactive',
         interactive: {
             type: 'cta_url',
+            ...imageHeader(imageId),
             body: { text: String(bodyText).slice(0, 1024) },
             action: { name: 'cta_url', parameters: { display_text: String(title).slice(0, 20), url } },
         },
@@ -197,7 +195,7 @@ export async function downloadMedia(mediaId, { allowedTypes = TEMPLATE_IMAGE_TYP
     return { buffer, mimeType };
 }
 
-/** Uploads bytes to WhatsApp and returns the media id to use in sendImage. */
+/** Uploads bytes to WhatsApp and returns the media id to use in sendButtons. */
 export async function uploadMedia(buffer, mimeType, filename = 'image') {
     const { token, phoneNumberId, baseUrl } = getConfig();
     const form = new FormData();
