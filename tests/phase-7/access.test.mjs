@@ -64,13 +64,14 @@ test('forms on other websites are refused', async () => {
 test('broken requests get a clear answer and change nothing', async () => {
     const lead = await connectedLead();
     const version = (await row(lead)).version;
-    for (const posts of [undefined, [], [{ idx: 1, at: null }], [{ idx: 1, at: null }, { idx: 2, at: inDays(8) }, { idx: 3, at: inDays(1) }]]) {
+    for (const posts of [undefined, [], [{ idx: 9, at: null }], [{ idx: 1, at: null }, { idx: 2, at: inDays(8) }, { idx: 3, at: inDays(1) }]]) {
         const response = await save(lead.cookie, posts);
         assert.equal(response.status, 400);
         assert.match((await response.json()).error, /^(?:Please|This page)/);
     }
     assert.equal((await scheduleRoute(request('/api/launch/schedule', { method: 'POST', cookie: lead.cookie, origin: BASE, body: '{' }))).status, 400);
     assert.equal((await row(lead)).version, version);
+    assert.deepEqual(await statuses(lead), ['draft', 'draft', 'draft'], 'also not the good part of a refused request');
     assert.equal((await claim(`${BASE}/launch?t=`)).status, 303);
 });
 

@@ -40,9 +40,19 @@ test('the built app: open the link, connect LinkedIn, schedule, and the first po
         assert.equal(back.headers.get('location'), `${APP_URL}/launch?notice=linkedin_connected`);
 
         const save = (body, options) => go('/api/launch/schedule', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, ...options });
-        const body = { posts: [{ idx: 1, at: null }, { idx: 2, at: new Date(Date.now() + 86_400_000).toISOString() }] };
+        const page = await (await go('/launch', { cookie })).text();
+        assert.ok(page.includes('Post now') && page.includes('Connect Instagram'), 'there before any script runs');
+        // An iPhone 7 has Safari 15, which gives up on a whole file with a static block or a lookbehind in it.
+        const scripts = [...new Set([...page.matchAll(/<script src="([^"]+\.js[^"]*)"(?![^>]*noModule)/gi)].map(([, src]) => src))];
+        assert.ok(scripts.length > 2);
+        for (const src of scripts) assert.doesNotMatch(await (await go(src)).text(), /[;{}]static\s*\{|\(\?<[=!]/, src);
+        const form = (options) => go('/api/launch/schedule', { method: 'POST', body: new URLSearchParams({ idx: '1' }), ...options });
+        assert.equal((await form({ cookie, headers: { origin: 'https://evil.example' } })).headers.get('location'), `${APP_URL}/launch`);
+        const body = { posts: [{ idx: 2, at: new Date(Date.now() + 86_400_000).toISOString() }] };
         assert.equal((await save(body)).status, 403);
         assert.deepEqual(await (await save(body, { cookie })).json(), { ok: true });
+        assert.equal((await form({ cookie })).headers.get('location'), `${APP_URL}/launch`);
+        assert.equal((await form({ cookie })).headers.get('location'), `${APP_URL}/launch?notice=not_posted`, 'a second tap sends nothing');
 
         const sent = () => fs.readFileSync(process.env.SENT_FILE, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
         const news = () => sent().filter(({ to }) => to === '447700900777');

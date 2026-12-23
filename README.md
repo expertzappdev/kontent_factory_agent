@@ -75,6 +75,8 @@ A crontab on the server must call this every 5 minutes. It publishes the posts t
 
 `src/lib/publish/platforms.server.js` says how each platform posts. Facebook and Instagram share one login (`src/lib/meta/`), which asks only for the platforms the lead chose. With several Facebook Pages the lead chooses one on `/launch/pages`. Facebook gets the image with the post. Instagram fetches it itself, so it gets a signed link to a JPEG that ends after an hour (`/media/...`).
 
+The page must work on old phones: `browserslist` in `package.json` includes Safari 15 (iPhone 7), and Post now is a plain form that works without the page's script.
+
 To try a real login locally, set `PUBLIC_BASE_URL=http://localhost:3000` and add `http://localhost:3000/api/linkedin/callback` to the LinkedIn app, and `http://localhost:3000/api/meta/callback` to the Meta app. Posting to Instagram needs a public https address, for example a tunnel. Until Meta's App Review is done, only people with a role in the Meta app can connect.
 
 ## For the team

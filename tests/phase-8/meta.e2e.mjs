@@ -20,7 +20,7 @@ test('the built app: connect Facebook, choose a Page, and the post goes out', as
         await db.query("INSERT INTO campaigns (id, brand_id, status, platform_mix_json, posts_json) VALUES (?, ?, 'ready', ?, ?)", [crypto.randomUUID(), id, JSON.stringify([{ platform: 'Instagram', count: 1 }, { platform: 'Facebook', count: 2 }]), JSON.stringify(posts)]);
         const cookie = (await go('/api/launch/claim', { method: 'POST', body: new URLSearchParams({ t: token }) })).headers.get('set-cookie').split(';')[0];
         const html = await (await go('/launch', { cookie })).text();
-        assert.ok(html.includes('Connect Instagram &amp; Facebook') && !html.includes('Connect LinkedIn'), 'only the chosen platforms');
+        assert.ok(html.includes('Connect Instagram') && html.includes('Connect Facebook') && !html.includes('Connect LinkedIn'), 'only the chosen platforms');
 
         assert.equal(to(await go('/launch/pages')), '/launch', 'no session');
         const login = new URL(to(await go('/api/meta/connect', { cookie })));

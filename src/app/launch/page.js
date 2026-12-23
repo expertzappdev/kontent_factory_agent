@@ -7,10 +7,11 @@ import { postText } from '@/lib/publish/post-text';
 import { isAgentEnabled } from '@/lib/whatsapp/inbound.server';
 
 const NOTICES = {
-    linkedin_connected: { ok: true, text: 'LinkedIn is connected. Now check the times below.' },
+    linkedin_connected: { ok: true, text: 'LinkedIn is connected. Now tap Post under each post.' },
+    not_posted: { text: 'This post was already sent, or the page was out of date. Please check it below.' },
     linkedin_cancelled: { text: 'LinkedIn was not connected. You can try again.' },
     linkedin_failed: { text: "We couldn't connect LinkedIn. Please try again." },
-    meta_connected: { ok: true, text: 'Your account is connected. Now check the times below.' },
+    meta_connected: { ok: true, text: 'Your account is connected. Now tap Post under each post.' },
     meta_partial: { text: 'One account is connected. For the other one, connect again and leave every permission switched on.' },
     meta_cancelled: { text: 'Your account was not connected. You can try again.' },
     meta_failed: { text: "We couldn't connect your account. Please try again." },
@@ -54,7 +55,7 @@ async function content(token, notice) {
         <>
             <h1>{lead.name ? `Posts for ${lead.name}` : 'Your posts'}</h1>
             {Object.hasOwn(NOTICES, notice) && <p className={NOTICES[notice].ok ? 'notice ok' : 'notice'} role="status">{NOTICES[notice].text}</p>}
-            <LaunchPanel posts={posts} platforms={[...new Set(lead.platforms)]} accounts={lead.accounts} now={new Date().getTime()} until={lead.until.getTime()} />
+            <LaunchPanel posts={posts} accounts={lead.accounts} now={new Date().getTime()} until={lead.until.getTime()} />
         </>
     );
 }
