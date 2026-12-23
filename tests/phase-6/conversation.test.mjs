@@ -36,7 +36,8 @@ test('the whole conversation, from hello to 3 marked previews', async () => {
 
 test('an ad lead gets the short hello, and a link in the first message is used at once', async () => {
     assert.deepEqual(await send(text('Hi', LEAD, { referral: { source_id: '1' } })), [say.welcome('ctwa_ad')]);
-    assert.doesNotMatch(say.welcome('ctwa_ad'), /We are KontentGro/);
+    assert.match(say.welcome(), /^Hi! We are Averybit Content Factory\. /);
+    assert.doesNotMatch(say.welcome('ctwa_ad'), /We are/);
     assert.deepEqual(await send(text('Hi, my site is https://acme.example', '1000001')), [say.checking('acme.example'), ASK_GOAL]);
 });
 

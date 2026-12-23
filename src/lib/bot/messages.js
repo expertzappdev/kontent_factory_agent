@@ -5,7 +5,8 @@ import { clock, dayName, when, zoneName } from '@/lib/launch/chat-times';
 const HOME = 'https://kontentgro.com/';
 
 export const ASK_WEBSITE = 'Please send your website link, for example www.yourbrand.com.';
-const INTRO = 'Hi! We are KontentGro. We create 3 ready-to-post social media posts for your business, free.\nIt takes a few minutes, right here on WhatsApp.';
+const BOT_NAME = 'Averybit Content Factory';
+const INTRO = `Hi! We are ${BOT_NAME}. We create 3 ready-to-post social media posts for your business, free.\nIt takes a few minutes, right here on WhatsApp.`;
 /** Leads from an ad or our website already know what this is. */
 export const welcome = (source) => (['ctwa_ad', 'landing_page'].includes(source) ? `Hi! Let's create your 3 free posts. ${ASK_WEBSITE}` : `${INTRO}\n\n${ASK_WEBSITE}`);
 
