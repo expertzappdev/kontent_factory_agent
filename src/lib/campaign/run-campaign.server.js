@@ -177,7 +177,7 @@ async function moderate(posts) {
     }));
 }
 
-/** Makes the 3 posts and returns the ones that are ready. Every step is saved, so a retry continues from there. */
+/** Makes the posts and returns the ones that are ready. Every step is saved, so a retry continues from there. */
 async function makePosts(job, plan) {
     let posts = job.posts_json ? JSON.parse(job.posts_json) : null;
     if (!posts) {
@@ -223,7 +223,7 @@ async function sendPreviews(job, posts) {
         [job.id, job.token],
     ));
     if (!affectedRows) throw new LeaseLost();
-    await tellQuietly(job, (waId) => sendText(waId, previewsDone(ready.length)));
+    await tellQuietly(job, (waId) => sendText(waId, previewsDone(ready.length, posts.length)));
 }
 
 /** For a message that must not turn finished or failed work into something else when WhatsApp is down. */

@@ -1,8 +1,9 @@
 /** The order leads see their posts in. The names are the ones KontentGro uses. */
 export const PLATFORMS = ['LinkedIn', 'Instagram', 'Facebook'];
 export const TOTAL_POSTS = 3;
+export const countPosts = (mix) => mix.reduce((sum, { count }) => sum + count, 0);
 
-/** Checks the lead's choice and puts it in our order: [{ platform, count }]. Throws when it is not exactly 3 posts. */
+/** Checks the lead's choice and puts it in our order: [{ platform, count }]. Throws when it is not 3 posts, or just 1. */
 export function normalizeMix(mix) {
     const counts = Object.fromEntries(PLATFORMS.map((platform) => [platform, 0]));
     for (const { platform, count } of mix) {
@@ -10,7 +11,7 @@ export function normalizeMix(mix) {
         counts[platform] += count;
     }
     const chosen = PLATFORMS.filter((platform) => counts[platform]).map((platform) => ({ platform, count: counts[platform] }));
-    if (chosen.reduce((sum, { count }) => sum + count, 0) !== TOTAL_POSTS) throw new Error(`The mix must add up to ${TOTAL_POSTS} posts`);
+    if (![1, TOTAL_POSTS].includes(countPosts(chosen))) throw new Error(`The mix must add up to ${TOTAL_POSTS} posts, or 1`);
     return chosen;
 }
 
@@ -26,16 +27,20 @@ export function enabledPlatforms(setting = process.env.LAUNCH_CHANNELS) {
 
 export const mixText = (mix, separator = ' + ') => mix.map(({ platform, count }) => `${count} ${platform}`).join(separator);
 
+function option(...picks) {
+    const mix = normalizeMix(picks.map((platform) => ({ platform, count: 1 })));
+    const id = `mix:${PLATFORMS.map((platform) => `${platform[0].toLowerCase()}${mix.find((entry) => entry.platform === platform)?.count || 0}`).join('')}`;
+    return { id, title: mixText(mix), mix };
+}
+
+/** Only one post, on one of these platforms. It has its own question, because the list below is full. */
+export const singleOptions = (platforms = enabledPlatforms()) => platforms.map((platform) => ({ ...option(platform), title: platform }));
+
 /**
  * Every way to split the posts over these platforms, the recommended one first: [{ id, title, mix }]. With 3 platforms
  * there are 10, as many as a WhatsApp list can show, and every title fits its 24 characters.
  */
 export function mixOptions(platforms = enabledPlatforms()) {
-    const option = (...picks) => {
-        const mix = normalizeMix(picks.map((platform) => ({ platform, count: 1 })));
-        const id = `mix:${PLATFORMS.map((platform) => `${platform[0].toLowerCase()}${mix.find((entry) => entry.platform === platform)?.count || 0}`).join('')}`;
-        return { id, title: mixText(mix), mix };
-    };
     const options = [
         ...platforms.map((platform) => option(platform, platform, platform)),
         ...platforms.flatMap((most) => platforms.filter((other) => other !== most).map((other) => option(most, most, other))),

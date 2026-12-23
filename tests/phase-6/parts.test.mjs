@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import sharp from 'sharp';
 import { preview } from '@/lib/bot/messages';
 import { findWebsite, isBlockedHost, websiteKey } from '@/lib/bot/website';
-import { enabledPlatforms, mixOptions } from '@/lib/campaign/platforms';
+import { enabledPlatforms, mixOptions, singleOptions } from '@/lib/campaign/platforms';
 import { makePreview } from '@/lib/campaign/preview.server';
 
 test('finding a website in a message', () => {
@@ -40,6 +40,10 @@ test('platform choices fit a WhatsApp list, always add up to 3, and follow the s
     assert.deepEqual(two.map(({ title }) => title), ['2 LinkedIn + 1 Facebook', '3 LinkedIn', '3 Facebook', '1 LinkedIn + 2 Facebook']);
     assert.equal(mixOptions(enabledPlatforms('instagram,facebook'))[0].title, '2 Instagram + 1 Facebook');
     assert.deepEqual(mixOptions(enabledPlatforms('instagram')).map(({ id }) => id), ['mix:l0i3f0']);
+    const single = singleOptions(enabledPlatforms(''));
+    assert.deepEqual(single.map(({ id, title }) => [id, title]), [['mix:l1i0f0', 'LinkedIn'], ['mix:l0i1f0', 'Instagram'], ['mix:l0i0f1', 'Facebook']]);
+    assert.deepEqual(single[1].mix, [{ platform: 'Instagram', count: 1 }]);
+    assert.ok(single.every(({ id }) => !all.some((option) => option.id === id)));
     for (const wrong of ['tiktok', 'linkedin,facebok', ',']) assert.throws(() => enabledPlatforms(wrong), /LAUNCH_CHANNELS/);
 });
 

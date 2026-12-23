@@ -8,7 +8,7 @@ import { answerReady } from '@/lib/bot/posting.server';
 import { tell } from '@/lib/bot/tell.server';
 import { findWebsite, hostOf, isBlockedHost, websiteKey } from '@/lib/bot/website';
 import { checkCategory } from '@/lib/brand/category-check.server';
-import { enabledPlatforms, mixOptions } from '@/lib/campaign/platforms';
+import { enabledPlatforms, mixOptions, singleOptions } from '@/lib/campaign/platforms';
 import { runCampaign } from '@/lib/campaign/run-campaign.server';
 import { prepareTemplate } from '@/lib/campaign/template-image.server';
 import { db } from '@/lib/db';
@@ -194,9 +194,13 @@ async function answerPlatforms(lead, message, background) {
     if (message.type === 'image') return;
     const platforms = enabledPlatforms();
     const options = mixOptions(platforms);
-    const chosen = message.buttonId === 'mix:ok' ? options[0] : options.find(({ id }) => id === message.buttonId);
+    const chosen = message.buttonId === 'mix:ok' ? options[0] : [...options, ...singleOptions(platforms)].find(({ id }) => id === message.buttonId);
     if (chosen) {
         await chooseMix(lead, chosen.mix, background);
+        return;
+    }
+    if (message.buttonId === 'mix:one') {
+        await tellButtons(lead, say.choosePlatform(platforms));
         return;
     }
     const { text, button, rows } = say.choosePlatforms(options, platforms);

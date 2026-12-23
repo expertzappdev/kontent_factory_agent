@@ -132,3 +132,29 @@ test('a switched-off platform is not offered and not accepted; with one platform
     const row = await lead('1000001');
     assert.deepEqual([row.step, JSON.parse(row.platform_mix_json)], ['preview_sent', [{ platform: 'LinkedIn', count: 3 }]]);
 });
+
+test('only one post: the lead picks the platform, and one post is made, sent and spoken about', async () => {
+    const question = (await toPlatforms()).at(-1);
+    assert.match(question, /3 posts/);
+    assert.deepEqual(world.sent.at(-1).interactive.action.buttons.map(({ reply }) => reply.title), ['Looks good', 'Change', 'Only 1 post']);
+    assert.deepEqual(await send(tap('mix:one')), [say.choosePlatform(['LinkedIn', 'Instagram', 'Facebook']).text]);
+    assert.deepEqual(world.sent.at(-1).interactive.action.buttons.map(({ reply }) => reply.id), ['mix:l1i0f0', 'mix:l0i1f0', 'mix:l0i0f1']);
+    const before = world.sent.length;
+    await deliver(tap('mix:l0i1f0'), tap('mix:l0i1f0'), tap('mix:l0i0f1'));
+    await settle();
+    const replies = world.sent.slice(before).map(said);
+    const row = await lead();
+    const [{ platform }] = JSON.parse(row.platform_mix_json);
+    assert.deepEqual([row.step, JSON.parse(row.posts_json).length, asked('post'), world.pictures.length], ['preview_sent', 1, 1, 1]);
+    assert.deepEqual(replies.map((reply) => reply.split('\n')[0]), [say.creating([{ platform, count: 1 }]), `[image] Your ${platform} post`, 'Your post is ready! Tap Post now or Schedule under it.']);
+    assert.doesNotMatch(replies.join('\n'), /\b3\b|posts/);
+});
+
+test('one post when a platform is switched off: it is not offered and not accepted', async () => {
+    process.env.LAUNCH_CHANNELS = 'linkedin,facebook';
+    await toPlatforms();
+    await send(tap('mix:one'));
+    assert.deepEqual(world.sent.at(-1).interactive.action.buttons.map(({ reply }) => reply.title), ['LinkedIn', 'Facebook']);
+    await send(tap('mix:l0i1f0'));
+    assert.equal((await lead()).step, 'awaiting_platforms');
+});

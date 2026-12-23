@@ -1,4 +1,4 @@
-import { mixText } from '@/lib/campaign/platforms';
+import { countPosts, mixText, singleOptions, TOTAL_POSTS } from '@/lib/campaign/platforms';
 import { clock, dayName, when, zoneName } from '@/lib/launch/chat-times';
 
 // Everything the bot says. A button's `id` starts with the step it belongs to.
@@ -45,7 +45,11 @@ export const BAD_TEMPLATE = {
 const instagramNote = (platforms) => (platforms.includes('Instagram') ? '\n\nInstagram needs a Business or Creator account linked to a Facebook Page.' : '');
 export const askPlatforms = (mix, platforms) => ({
     text: `We'll create 3 posts: ${mixText(mix, ', ')}. Is that OK?${instagramNote(platforms)}`,
-    buttons: [{ id: 'mix:ok', title: 'Looks good' }, { id: 'mix:change', title: 'Change' }],
+    buttons: [{ id: 'mix:ok', title: 'Looks good' }, { id: 'mix:change', title: 'Change' }, { id: 'mix:one', title: 'Only 1 post' }],
+});
+export const choosePlatform = (platforms) => ({
+    text: `Where should your post go?${instagramNote(platforms)}`,
+    buttons: singleOptions(platforms).map(({ id, title }) => ({ id, title })),
 });
 export const choosePlatforms = (options, platforms) => ({
     text: `Choose where your 3 posts should go.${instagramNote(platforms)}`,
@@ -53,7 +57,9 @@ export const choosePlatforms = (options, platforms) => ({
     rows: options.map(({ id, title }, index) => ({ id, title, ...(index === 0 && platforms.length === 2 && { description: 'Recommended' }) })),
 });
 
-export const creating = (mix) => `Creating your 3 posts now: ${mixText(mix, ', ')}. This takes a few minutes. We'll send them here.`;
+export const creating = (mix) => (countPosts(mix) === 1
+    ? `Creating your ${mix[0].platform} post now. This takes a few minutes. We'll send it here.`
+    : `Creating your 3 posts now: ${mixText(mix, ', ')}. This takes a few minutes. We'll send them here.`);
 export const STILL_CREATING = "We're still creating your posts. We'll send them here as soon as they are ready.";
 export const TAKING_LONGER = "Your posts are taking longer than usual. No need to do anything, we'll send them here.";
 export const FAILED = `Sorry, we couldn't create your posts because of a problem on our side. You can try it at ${HOME}`;
@@ -76,12 +82,15 @@ const postButtons = ({ idx, status }) => {
 
 /** One finished post: the full `text` as it will be posted, and its buttons. What does not fit above the buttons goes `before`. */
 export function preview(post, text, place, total) {
-    const title = `Post ${place} of ${total}: ${post.platform}`;
+    const title = total === 1 ? `Your ${post.platform} post` : `Post ${place} of ${total}: ${post.platform}`;
     const whole = `${title}\n\n${text}`;
     const buttons = postButtons(post);
     return whole.length <= BODY ? { before: [], text: whole, buttons } : { before: pieces(whole), text: `${title}\n\nThe full text is in the message above.`, buttons };
 }
-export const previewsDone = (count) => `${count === 3 ? 'Your 3 posts are ready!' : `Your posts are ready! We could finish ${count} of 3 this time.`} Tap Post now or Schedule under each post.\n\nThe small KontentGro logo is only in these previews, not in your posts.`;
+/** `count` posts are ready of the `total` that the lead chose. */
+export const previewsDone = (count, total = TOTAL_POSTS) => (total === 1
+    ? 'Your post is ready! Tap Post now or Schedule under it.\n\nThe small KontentGro logo is only in this preview, not in your post.'
+    : `${count === 3 ? 'Your 3 posts are ready!' : `Your posts are ready! We could finish ${count} of 3 this time.`} Tap Post now or Schedule under each post.\n\nThe small KontentGro logo is only in these previews, not in your posts.`);
 export const NEARLY_READY = 'One moment, your other posts are still on their way. Please tap again when all of them are here.';
 
 const named = ({ platform }, place) => `Post ${place} (${platform})`;

@@ -74,6 +74,12 @@ test('one platform for all 3 posts gives 3 different hooks', async () => {
     assert.deepEqual((await planHooks(plan, mix(3, 0, 0))).map(({ type, title }) => [type, title]), HOOKS.map((hook) => ['LinkedIn', hook]));
 });
 
+test('only one post: one hook, and two or none is not accepted', async () => {
+    world.ai = answers({ hooks: () => hooksAnswer(['Instagram']) });
+    assert.deepEqual(await planHooks(plan, mix(0, 1, 0)), [{ type: 'Instagram', title: HOOKS[0], day: 'Day 1' }]);
+    await assert.rejects(planHooks(plan, mix(1, 1, 0)), /add up to 3 posts, or 1/);
+});
+
 test('a stand-in hook never gets through: one new try, then failure', async () => {
     const bad = {
         'AI is down': () => { throw new Error('down'); },

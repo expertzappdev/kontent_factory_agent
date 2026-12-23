@@ -3,7 +3,7 @@ import { architectContentPlan, developContentStrategy, performDeepResearch } fro
 import { writeBrief } from '@/lib/brand/auto-brief.server';
 import { createLogger } from '@/lib/logger';
 import { brokenRule } from '@/lib/campaign/house-rules';
-import { normalizeMix, TOTAL_POSTS } from '@/lib/campaign/platforms';
+import { countPosts, normalizeMix } from '@/lib/campaign/platforms';
 
 const logger = createLogger({ area: 'campaign-plan' });
 // Where KontentGro puts 3 posts in a 7 day campaign. The day also picks the structure of the post.
@@ -33,8 +33,8 @@ export async function prepareCampaign(brand, answers) {
 const bare = (text) => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** architectContentPlan fills gaps with names such as "LinkedIn Content Update #4", which would become the first line of a post. */
-function hookProblem(posts) {
-    if (posts.length !== TOTAL_POSTS) return `${posts.length} hooks instead of ${TOTAL_POSTS}`;
+function hookProblem(posts, wanted) {
+    if (posts.length !== wanted) return `${posts.length} hooks instead of ${wanted}`;
     const hooks = posts.map(({ title }) => title?.trim() || '');
     if (hooks.some((hook) => hook.length < 10)) return 'a hook is empty or too short';
     if (hooks.some((hook) => /\b(?:content update|insight) #\d+/i.test(hook))) return 'a hook is a stand-in name';
@@ -43,13 +43,13 @@ function hookProblem(posts) {
     return null;
 }
 
-/** The 3 hooks for the lead's mix, written in one call so they differ: [{ type, title, day }] in platform order. */
+/** The hooks for the lead's mix, written in one call so they differ: [{ type, title, day }] in platform order. */
 export async function planHooks({ brand, campaign, research, strategy }, mix) {
     const distribution = normalizeMix(mix).map((entry) => ({ ...entry, frequency: 'Custom' }));
     const platforms = distribution.map(({ platform }) => platform);
     const posts = await twice('Hooks', () => architectContentPlan({ ...campaign, platforms, distribution_plan: distribution }, brand, research, strategy),
         // The post starts with its hook, so a rule broken here cannot be put right later. It is worth a new try, but not a failure.
-        (hooks, attempt) => hookProblem(hooks) || (attempt === 1 && hooks.map(({ title }) => brokenRule(title)).find(Boolean)));
+        (hooks, attempt) => hookProblem(hooks, countPosts(distribution)) || (attempt === 1 && hooks.map(({ title }) => brokenRule(title)).find(Boolean)));
     // KontentGro gives each post the platform it asked for, even when the AI labels it "LinkedIn Post".
     const typeOf = (post) => platforms.find((platform) => post.type.toLowerCase().includes(platform.toLowerCase()));
     return posts.map((post) => ({ type: typeOf(post), title: post.title.trim() }))
