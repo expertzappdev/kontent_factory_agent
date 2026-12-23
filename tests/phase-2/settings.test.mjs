@@ -7,7 +7,7 @@ import { freshDatabase } from '../support/throwaway-mysql.mjs';
 
 const { getAIConfig, getFallbackModelId, getModelId } = await import('@/core/lib/ai/engine/config_v2');
 const { db } = await import('@/core/lib/db');
-const { readSettings } = await import('../../scripts/core-snapshot.mjs');
+const { ourSettings, readSettings } = await import('../../scripts/core-snapshot.mjs');
 
 const SCHEMA = `
     CREATE TABLE system_lookups (type TEXT, name TEXT, value TEXT);
@@ -32,6 +32,11 @@ test('settings go from the KontentGro database into the snapshot, and its own co
         const settings = await readSettings(connection, { LLM_PROVIDER: 'merge', MYSQL_PASSWORD: 'hunter2' });
         assert.doesNotMatch(JSON.stringify(settings), /hunter2/);
         assert.deepEqual(settings.env, { LLM_PROVIDER: 'merge' });
+
+        const ours = ourSettings({ ...settings, env: { LLM_PROVIDER: 'merge', IMAGE_DEFAULT_MODEL: 'flux' } }, 'local');
+        assert.deepEqual(ours.env, { LLM_PROVIDER: 'merge' });
+        assert.equal(ourSettings({ ...settings, env: { IMAGE_DEFAULT_MODEL: 'gpt' } }, 'production').env.IMAGE_DEFAULT_MODEL, 'gpt');
+        assert.deepEqual(ours.tables.system_lookups.map(({ name, value }) => [name, value]), [['regeneration_limit', '2'], ['writer_model_master', 'anthropic/claude-sonnet-5.6'], ['humanizer_model_master', 'anthropic/claude-sonnet-5.6']]);
 
         const before = config.tables;
         config.tables = settings.tables;

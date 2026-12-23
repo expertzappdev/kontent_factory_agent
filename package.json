@@ -16,7 +16,8 @@
     "core-sync": "node scripts/core-sync.mjs",
     "brand": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/brand.mjs",
     "posts": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/posts.mjs",
-    "images": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/images.mjs"
+    "images": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/images.mjs",
+    "quality": "node --import ./tests/support/register.mjs scripts/quality.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai": "3.0.137",

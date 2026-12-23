@@ -58,7 +58,13 @@ function checkFormat({ strict, schema } = {}) {
         return value;
     });
 }
-const refusal = (error) => Response.json({ error: { message: error.message, type: 'invalid_request_error', code: 'refused' } }, { status: 400 });
+/** Claude 5 refuses a changed temperature or top-p, and its thinking uses up a small reply limit. */
+function checkClaude5({ model, temperature, top_p: topP, max_output_tokens: limit }) {
+    if (!/claude-sonnet-5/.test(model)) return;
+    if (temperature !== undefined || topP !== undefined) throw new Error('temperature and top_p are not supported by this model');
+    if (!(limit >= 16000)) throw new Error('No room to think in this test');
+}
+const refusal = (error) => Response.json({ error: { message: error.message, type: 'invalid_request_error', code: 'refused' } }, { status: error.status || 400 });
 
 /** The image model. An edit carries the template as a file; a plain request is JSON. */
 async function pictureReply(body) {
@@ -95,6 +101,7 @@ globalThis.fetch = async (input, init) => {
     world.aiCalls.push(call);
     try {
         checkFormat(body.text?.format);
+        checkClaude5(body);
         const reply = await world.ai(call);
         const answer = typeof reply === 'string' ? reply : JSON.stringify(reply);
         return Response.json({ id: 'r', created_at: 1, model: body.model, output: [{ type: 'message', role: 'assistant', id: 'm', content: [{ type: 'output_text', text: answer, annotations: [] }] }], usage: { input_tokens: 10, output_tokens: 5 } });

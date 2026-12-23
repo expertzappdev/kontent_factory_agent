@@ -14,6 +14,7 @@ export function isFatalAIError(error) {
 }
 
 const MIN_REPLY_TOKENS = 6000;
+const MIN_THINKING_REPLY_TOKENS = 16000;
 
 /** Callers pass `maxTokens`, the length they expect; the AI SDK reads `maxOutputTokens`. The limit leaves room above it. */
 function withReplyLimit({ maxTokens, ...aiParams }) {
@@ -25,12 +26,19 @@ function withReplyLimit({ maxTokens, ...aiParams }) {
     return { ...aiParams, maxOutputTokens: Math.min(modelMax, Math.max(MIN_REPLY_TOKENS, Number(maxTokens) * 2)) };
 }
 
+/** Claude 5 refuses a changed temperature or top-p, and thinks before it writes, which counts towards the reply limit. */
+function fitClaude5(aiParams) {
+    if (!/claude-[a-z]+-5\b/.test(aiParams.model?.modelId)) return aiParams;
+    const { temperature, topP, topK, ...rest } = aiParams;
+    return { ...rest, maxOutputTokens: Math.max(MIN_THINKING_REPLY_TOKENS, Number(rest.maxOutputTokens) || 0) };
+}
+
 async function logged(generate, { phase, gateway, isFallback, campaignId, contentItemId, userId, suppressErrorDbLog, ...aiParams }) {
     const started = Date.now();
     const entry = { phase, model: aiParams.model?.modelId, gateway, is_fallback: Boolean(isFallback) };
     try {
         const abortSignal = aiParams.abortSignal || AbortSignal.timeout(phase?.startsWith('writing') ? 180000 : 300000);
-        const result = await generate({ ...withReplyLimit(aiParams), abortSignal });
+        const result = await generate({ ...fitClaude5(withReplyLimit(aiParams)), abortSignal });
         const { inputTokens = 0, outputTokens = 0 } = result.totalUsage || result.usage || {};
         if (result.finishReason === 'length') logger.warn('AI reply reached the length limit and may be cut off', { phase });
         saveLog({ ...entry, status: 'success', tokens_used: inputTokens + outputTokens, prompt_tokens: inputTokens, completion_tokens: outputTokens, duration_ms: Date.now() - started });

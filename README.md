@@ -33,7 +33,9 @@ KontentGro keeps its models and style settings in its database. This app reads a
 node --env-file=<KontentGro env file> scripts/core-snapshot.mjs production
 ```
 
-Until then KontentGro's default models are used, and the gate prints a note.
+The saved copy now comes from a developer's KontentGro database (`"source": "local"`), so take it from production before launch.
+
+One setting is ours: Claude Sonnet 5.6 writes and polishes the posts, whatever KontentGro uses. It is `WRITER` in the script, so it stays after every snapshot. A new model also needs its Merge name in `src/core/lib/ai/engine/providers.js`. When Merge does not have the model, the app asks OpenRouter.
 
 ## Check a brand by hand
 
@@ -45,7 +47,11 @@ Until then KontentGro's default models are used, and the gate prints a note.
 
 ## Look at the images by hand
 
-`npm run images -- example.com template.png` makes the 3 images for those posts and saves them in the same folder. The template is optional. Images cost more than text, about 5 US cents each by KontentGro's estimate, and a corrected image is paid for twice.
+`npm run images -- example.com template.png` makes the 3 images for those posts and saves them in the same folder. The template is optional. Images cost more than text, about 5 US cents each by KontentGro's estimate, and a corrected image is paid for twice. `--limit=1` stops after one paid image, and `--only=Facebook` makes just that one.
+
+## Check the quality
+
+`npm run quality` makes no AI call and costs nothing. It scores every post saved by the commands above, shows time and cost, and writes `storage/quality/ab.html`. To compare with KontentGro, first save its 3 posts for the same site in `storage/kg-<site>/` as `1.txt`, `1.png`, `2.txt`, `2.png`, `3.txt`, `3.png` (LinkedIn, Instagram, Facebook). The page then shows both versions in random order without names, and `storage/quality/ab-key.json` says which is which. Do not share the key with the people who judge.
 
 ## Known package warnings
 

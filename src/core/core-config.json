@@ -1,14 +1,90 @@
 {
-  "takenAt": null,
-  "source": null,
-  "kgCommit": null,
-  "env": {},
+  "takenAt": "2026-12-23T06:21:15.236Z",
+  "source": "local",
+  "kgCommit": "e64b28e",
+  "env": {
+    "LLM_PROVIDER": "merge"
+  },
   "tables": {
-    "system_lookups": [],
+    "system_lookups": [
+      {
+        "type": "system_config",
+        "name": "planner_model_master",
+        "value": "openai/gpt-4o-mini"
+      },
+      {
+        "type": "system_config",
+        "name": "architect_model_master",
+        "value": "google/gemini-2.0-flash-001"
+      },
+      {
+        "type": "system_config",
+        "name": "visual_model_master",
+        "value": "openai/gpt-4o-mini"
+      },
+      {
+        "type": "system_config",
+        "name": "validator_model_master",
+        "value": "openai/gpt-4o-mini"
+      },
+      {
+        "type": "system_config",
+        "name": "writer_model_master",
+        "value": "anthropic/claude-sonnet-5.6"
+      },
+      {
+        "type": "system_config",
+        "name": "humanizer_model_master",
+        "value": "anthropic/claude-sonnet-5.6"
+      }
+    ],
     "ai_settings": [],
-    "llm_models": [],
-    "model_fallbacks": [],
-    "creative_styles": [],
+    "llm_models": [
+      {
+        "id": "68d92c06-8e26-4523-ba3d-78649621c0b4",
+        "api_id": "anthropic/claude-sonnet-4.5"
+      },
+      {
+        "id": "6d9280c3-1ea2-4aa8-a394-12513bfe9ca8",
+        "api_id": "google/gemini-2.0-flash-001"
+      },
+      {
+        "id": "85eb2a2a-ce82-4efb-9557-282ea7f2d66e",
+        "api_id": "openai/gpt-4o-mini"
+      },
+      {
+        "id": "e21dd4a7-a8f4-42ae-b735-8d9789800a5d",
+        "api_id": "openai/gpt-4o"
+      }
+    ],
+    "model_fallbacks": [
+      {
+        "primary_model_id": "3264d1ed-accf-4f47-b013-5ceee4e7f5dc",
+        "fallback_model_id": "6d9280c3-1ea2-4aa8-a394-12513bfe9ca8"
+      }
+    ],
+    "creative_styles": [
+      {
+        "name": "test",
+        "prompt_logic": "sdasdasdasdas"
+      },
+      {
+        "name": "Technical",
+        "prompt_logic": "Precise, expert-oriented, and data-driven. Focus on specifications and technical accuracy."
+      },
+      {
+        "name": "Playful",
+        "prompt_logic": "Energetic, engaging, and friendly. Use puns, emojis, and a conversational style."
+      },
+      {
+        "name": "Bold",
+        "prompt_logic": "Direct, opinionated, and high-impact. Use short sentences and strong verbs."
+      },
+      {
+        "name": "Formal",
+        "prompt_logic": "Maintain a professional, academic, and structured tone. Use complex sentences and avoid slang."
+      }
+    ],
     "ai_detection_flags": []
   }
 }

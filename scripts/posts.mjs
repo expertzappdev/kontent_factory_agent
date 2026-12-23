@@ -6,6 +6,7 @@ import { PLATFORMS } from '@/lib/campaign/platforms';
 import { planHooks, prepareCampaign } from '@/lib/campaign/plan.server';
 import { writePosts } from '@/lib/campaign/write-post.server';
 import { saveFile } from '@/lib/storage.server';
+import { trackUsage } from './usage.mjs';
 
 const [host, ...counts] = process.argv.slice(2);
 const folder = `check-${host}`;
@@ -17,8 +18,10 @@ if (!host || !fs.existsSync(brandFile)) {
 const { brand } = JSON.parse(fs.readFileSync(brandFile, 'utf8'));
 const mix = PLATFORMS.map((platform, index) => ({ platform, count: Number(counts[index] ?? 1) }));
 const started = Date.now();
+const saveUsage = trackUsage('posts');
 const plan = { brand, ...await prepareCampaign(brand) };
 const posts = await writePosts(await planHooks(plan, mix), plan);
-await saveFile(folder, 'posts.json', JSON.stringify({ campaign: plan.campaign, strategy: plan.strategy, posts }, null, 2));
+await saveFile(folder, 'posts.json', JSON.stringify({ campaign: plan.campaign, strategy: plan.strategy, research: plan.research, posts }, null, 2));
+await saveUsage(folder);
 for (const { platform, quality, score, caption } of posts) console.info(`\n===== ${platform} (quality ${quality}, score ${score}) =====\n${caption}`);
 console.info(`\nSaved in storage/${folder}/posts.json after ${Math.round((Date.now() - started) / 1000)} s`);

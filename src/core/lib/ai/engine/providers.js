@@ -38,6 +38,7 @@ const MODEL_ID_MAP = {
     'openai/o1':             'o1',
     'openai/o1-mini':       'o1-mini',
     // Anthropic models: Merge uses hyphens + date suffix.
+    'anthropic/claude-sonnet-5.6':          'anthropic/claude-sonnet-5-6',
     'anthropic/claude-sonnet-4.5':          'anthropic/claude-sonnet-4-5-20250929',
     'anthropic/claude-3.5-sonnet':          'anthropic/claude-sonnet-4-5-20250929',
     'anthropic/claude-3.7-sonnet':          'anthropic/claude-sonnet-4-5-20250929',

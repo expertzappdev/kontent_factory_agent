@@ -17,6 +17,8 @@ const QUERIES = {
     creative_styles: 'SELECT name, prompt_logic FROM creative_styles',
     ai_detection_flags: 'SELECT pattern, reason, active FROM ai_detection_flags WHERE active = 1',
 };
+// Our own choice, kept in every snapshot: the latest Claude Sonnet writes, whatever KontentGro uses.
+const WRITER = 'anthropic/claude-sonnet-5.6';
 const ENV = ['LLM_PROVIDER', 'IMAGE_DEFAULT_MODEL', 'IMAGE_DEFAULT_QUALITY', 'IMAGE_DEFAULT_STYLE', 'IMAGE_REVIEW_ENABLED', 'IMAGE_REVIEW_MODEL'];
 const SECRET = /EAA[A-Za-z0-9]{30,}|\b(?:sk|ntn|tvly|secret)[-_][A-Za-z0-9_-]{20,}|"[^"]*(?:api_?key|password|secret|access_?token)[^"]*"\s*:/i;
 
@@ -35,6 +37,17 @@ export async function readSettings(connection, env = {}) {
     }
 }
 
+/** The settings this app uses: KontentGro's, with our writer. */
+export function ourSettings({ env, tables }, source) {
+    const ours = ['writer_model_master', 'humanizer_model_master'];
+    const lookups = tables.system_lookups.filter(({ name }) => !ours.includes(name));
+    return {
+        // A developer's computer uses a cheap image model that cannot follow a template.
+        env: Object.fromEntries(Object.entries(env).filter(([name]) => source !== 'local' || name !== 'IMAGE_DEFAULT_MODEL')),
+        tables: { ...tables, system_lookups: [...lookups, ...ours.map((name) => ({ type: 'system_config', name, value: WRITER }))] },
+    };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
     const source = process.argv[2];
     const { MYSQL_HOST: host, MYSQL_PORT: port, MYSQL_USER: user, MYSQL_PASSWORD: password, MYSQL_DATABASE: database } = process.env;
@@ -44,7 +57,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
     }
     const connection = await mysql.createConnection({ host, port: Number(port) || 3306, user, password, database, timezone: 'Z' });
     try {
-        const settings = await readSettings(connection, process.env);
+        const settings = ourSettings(await readSettings(connection, process.env), source);
         const kgCommit = execFileSync('git', ['-C', process.env.KG_REPO || '../KG', 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
         fs.writeFileSync(FILE, `${JSON.stringify({ takenAt: new Date().toISOString(), source, kgCommit, ...settings }, null, 2)}\n`);
         console.info(`Saved ${FILE}: ${Object.entries(settings.tables).map(([table, rows]) => `${table} ${rows.length}`).join(', ')}`);

@@ -5,6 +5,7 @@ import { writeBrief } from '@/lib/brand/auto-brief.server';
 import { buildBrand } from '@/lib/brand/build-brand.server';
 import { checkCategory } from '@/lib/brand/category-check.server';
 import { saveFile } from '@/lib/storage.server';
+import { trackUsage } from './usage.mjs';
 
 const address = process.argv[2];
 if (!address) {
@@ -16,6 +17,7 @@ if (missing.length) {
     console.error(`Fill these in .env.local first: ${missing.join(', ')}`);
     process.exit(2);
 }
+const saveUsage = trackUsage('brand');
 const homepage = await readHomepage(address);
 const category = await checkCategory(homepage);
 if (category.status === 'blocked') {
@@ -28,5 +30,6 @@ const folder = `check-${new URL(homepage.url).hostname}`;
 const report = { category, needsDescription, brand, campaign };
 await saveFile(folder, 'brand.json', JSON.stringify(report, null, 2));
 if (logo) await saveFile(folder, 'logo.png', logo);
+await saveUsage(folder);
 console.info(JSON.stringify(report, null, 2));
 console.info(`Saved in storage/${folder}${logo ? ' with logo.png' : '. No usable logo was found'}`);

@@ -21,6 +21,14 @@ export function captionProblem(platform, caption) {
     return null;
 }
 
+const bare = (text) => ` ${text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+
+/** The brand's forbidden words that are in the caption. The prompt forbids them, but the AI does not always listen. */
+export function forbiddenWordsIn(caption, brand) {
+    const text = bare(caption);
+    return String(brand.forbidden_words || '').split(/[,\n]+/).map((word) => word.trim()).filter((word) => bare(word).trim() && text.includes(bare(word)));
+}
+
 /**
  * Writes one post with KontentGro's own quality control. A post that is still weak gets one new attempt; if that is
  * weak too, the better one is used and marked `quality: 'low'`. Throws only when there is nothing fit to show.
@@ -32,9 +40,11 @@ async function writePost(post, { brand, campaign }, flags, circuitBreaker) {
         try {
             const draft = await generateWithQualityControl(post, campaign, brand, { circuitBreaker }, flags);
             reason = captionProblem(post.type, draft.content);
-            if (!reason) drafts.push(draft);
-            if (!reason && !draft.flagged) break;
-            logger.warn('Post is weak', { platform: post.type, attempt, score: draft.humanScore, reason: reason || 'low score' });
+            const forbidden = forbiddenWordsIn(draft.content, brand);
+            const flagged = draft.flagged || forbidden.length > 0;
+            if (!reason) drafts.push({ ...draft, flagged });
+            if (!reason && !flagged) break;
+            logger.warn('Post is weak', { platform: post.type, attempt, score: draft.humanScore, reason: reason || (forbidden.length ? `forbidden words: ${forbidden.join(', ')}` : 'low score') });
         } catch (error) {
             reason = error.message;
             logger.warn('Post attempt failed', { platform: post.type, attempt, reason });

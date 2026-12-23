@@ -2,7 +2,7 @@
   "commit": "e64b28e",
   "note": "same: a copy, only '@/' became '@/core/'. changed: edited copy. replaced: written here in place of a KontentGro file.",
   "files": {
-    "lib/ai/engine/providers.js": { "how": "same" },
+    "lib/ai/engine/providers.js": { "how": "changed", "why": "Knows Claude Sonnet 5.6, our writer." },
     "lib/ai/engine/config_v2.js": { "how": "same" },
     "lib/ai/engine/rules/index_v2.js": { "how": "same" },
     "lib/ai/engine_v2.js": { "how": "same" },
@@ -35,7 +35,7 @@
     "lib/social-connection-warning-helper.js": { "how": "changed", "why": "Only normalizePlatformKey is needed." },
     "lib/utils/campaign-utils.js": { "how": "changed", "why": "Only toIsoDateString is needed." },
     "lib/admin-db-service.js": { "how": "replaced", "why": "Only getStyleLogic is needed; reads the settings snapshot." },
-    "lib/ai/aiLogger.js": { "how": "replaced", "why": "Logs to the console instead of the database." },
+    "lib/ai/aiLogger.js": { "how": "replaced", "why": "Logs to the console instead of the database. Sends Claude 5 only the settings it accepts." },
     "lib/logger.js": { "how": "replaced", "from": "lib/logger/index.js", "why": "This app's logger." },
     "lib/brand.js": { "how": "replaced", "why": "Only the brand name is needed." },
     "lib/db.js": { "how": "replaced", "why": "Reads the settings snapshot instead of the database." }

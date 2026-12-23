@@ -71,6 +71,16 @@ test('from brand to 3 posts: right platforms, own prompts, settings from the sna
     assert.ok(posts[0].caption.normalize('NFKC').startsWith(HOOKS[1]));
 });
 
+test('Claude Sonnet 5.6 writes; when Merge does not have it, OpenRouter is asked', async () => {
+    world.ai = answers({ post: (call) => {
+        if (call.provider === 'merge') throw Object.assign(new Error('The model does not exist'), { status: 404 });
+        return goodPost(call);
+    } });
+    const [post] = await writePosts(threePosts.slice(0, 1), plan);
+    assert.equal(post.quality, 'ok');
+    assert.deepEqual(calls('post').map(({ provider, model }) => [provider, model]), [['merge', 'anthropic/claude-sonnet-5-6'], ['openrouter', 'anthropic/claude-sonnet-5.6']]);
+});
+
 test('one platform for all 3 posts gives 3 different hooks', async () => {
     world.ai = answers({ hooks: () => hooksAnswer(['LinkedIn', 'LinkedIn', 'LinkedIn']) });
     assert.deepEqual((await planHooks(plan, mix(3, 0, 0))).map(({ type, title }) => [type, title]), HOOKS.map((hook) => ['LinkedIn', hook]));
@@ -118,6 +128,19 @@ test('a weak post gets one new attempt; the better one is kept and marked low', 
     written = 0;
     world.ai = answers({ post: (call) => { if (written++ < 2) return goodPost(call, { score: 40 }); throw new Error('down'); } });
     assert.equal((await writePosts(threePosts.slice(2), plan))[0].quality, 'low');
+});
+
+test('a word the brand forbids counts as weak', async () => {
+    const strict = { ...plan, brand: { ...brand, forbidden_words: 'cheapest, sore wrists\nnever' } };
+    let written = 0;
+    world.ai = answers({ post: (call) => goodPost(call, written++ ? { body: BODY.replace('No sore wrists', 'Less strain') } : {}) });
+    const [post] = await writePosts(threePosts.slice(2), strict);
+    assert.equal(written, 2);
+    assert.equal(post.quality, 'ok');
+    assert.doesNotMatch(post.caption, /sore wrists/);
+    world.ai = answers();
+    assert.equal((await writePosts(threePosts.slice(2), strict))[0].quality, 'low');
+    assert.equal((await writePosts(threePosts.slice(2), { ...plan, brand: { ...brand, forbidden_words: 'cheap one-off, wris' } }))[0].quality, 'ok');
 });
 
 test('text that is not a clean post is never shown, whatever its score', async () => {
