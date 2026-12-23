@@ -57,6 +57,16 @@ One setting is ours: Claude Sonnet 5.5, the latest Sonnet that Merge offers, wri
 
 `npm audit` still lists `domutils` and `css-what`, which come with `cheerio`; no fixed `cheerio` exists yet. The risk is a hostile page that stalls the parser, so `src/lib/brand/limit-markup.js` cuts such pages first. The `parse5` overrides in `package.json` can go once `cheerio` ships newer parts.
 
+## The bot
+
+`src/lib/bot/bot.server.js` answers messages, one function per step (`brands.step`), and `messages.js` holds every sentence. A step changes only with a conditional update, so double taps and repeated deliveries do nothing. `src/lib/campaign/run-campaign.server.js` makes the posts in the background and saves every finished part, so a second run continues where the first one stopped.
+
+A crontab on the server must call this every 5 minutes. It retries a failed campaign once and picks up work from a server that was restarted:
+
+```
+*/5 * * * * curl -fsS -X POST -H "Authorization: Bearer <CRON_SECRET>" https://<app>/api/cron/tick
+```
+
 ## Links for each way in
 
 `npm run entry-link` prints the WhatsApp link for the landing page, demo and other gates. Add a gate in `src/lib/entry/entry-sources.js`.

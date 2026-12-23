@@ -69,7 +69,7 @@ test('category check: allowed, blocked, and unknown is never "allowed"', async (
     world.ai = () => { throw new Error('down'); };
     assert.equal((await checkCategory(page)).status, 'unknown');
     world.aiCalls = [];
-    assert.equal((await checkCategory({ url, html: '<div id="root"></div>' })).status, 'unknown');
+    assert.equal((await checkCategory({ url, html: '<div id="root"></div>' })).status, 'no_text');
     assert.equal(world.aiCalls.length, 0);
 });
 

@@ -1,6 +1,6 @@
-import crypto from 'node:crypto';
 import { after } from 'next/server';
 import { createLogger } from '@/lib/logger';
+import { safeEqual } from '@/lib/safe-equal';
 import {
     isAgentEnabled,
     parseWebhookPayload,
@@ -12,12 +12,6 @@ export const runtime = 'nodejs';
 
 const logger = createLogger({ route: '/api/webhooks/whatsapp' });
 const MAX_BODY_BYTES = 1024 * 1024;
-
-function safeEqual(a, b) {
-    const left = Buffer.from(String(a));
-    const right = Buffer.from(String(b));
-    return left.length === right.length && crypto.timingSafeEqual(left, right);
-}
 
 /** Meta's one-time webhook verification. */
 export async function GET(request) {

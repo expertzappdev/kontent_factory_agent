@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import mysql from 'mysql2/promise';
-import { payload, sign, textMessage } from '../support/whatsapp.mjs';
+import { LEAD, payload, sign, textMessage } from '../support/whatsapp.mjs';
 
 test('a signed message creates one lead through the real server; an unsigned one does not', async () => {
     const pool = mysql.createPool({ uri: process.env.DATABASE_URL });
@@ -14,11 +14,11 @@ test('a signed message creates one lead through the real server; an unsigned one
         assert.equal((await post(sign(body))).status, 200);
         let rows = [];
         for (let attempt = 0; attempt < 50 && !rows.length; attempt += 1) {
-            [rows] = await pool.query('SELECT entry_source, rate_count FROM brands');
+            [rows] = await pool.query('SELECT entry_source, rate_count FROM brands WHERE wa_id = ?', [LEAD]);
             if (!rows.length) await new Promise((resolve) => setTimeout(resolve, 100));
         }
         await new Promise((resolve) => setTimeout(resolve, 500));
-        [rows] = await pool.query('SELECT entry_source, rate_count FROM brands');
+        [rows] = await pool.query('SELECT entry_source, rate_count FROM brands WHERE wa_id = ?', [LEAD]);
         assert.deepEqual(rows.map((row) => ({ ...row })), [{ entry_source: 'landing_page', rate_count: 1 }]);
     } finally {
         await pool.end();

@@ -113,6 +113,19 @@ export function sendButtons(to, bodyText, buttons) {
     });
 }
 
+/** One list to pick from, up to 10 rows: [{ id, title, description? }] (title max 24 chars, `button` max 20). */
+export function sendList(to, bodyText, button, rows) {
+    return postMessage({
+        to,
+        type: 'interactive',
+        interactive: {
+            type: 'list',
+            body: { text: String(bodyText).slice(0, 1024) },
+            action: { button: String(button).slice(0, 20), sections: [{ rows: rows.slice(0, 10) }] },
+        },
+    });
+}
+
 export function sendTemplate(to, name, languageCode, components = []) {
     return postMessage({ to, type: 'template', template: { name, language: { code: languageCode }, components } });
 }

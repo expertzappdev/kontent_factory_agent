@@ -1,5 +1,6 @@
 import 'server-only';
 import crypto from 'node:crypto';
+import { handleMessage as defaultHandleMessage } from '@/lib/bot/bot.server';
 import { db as defaultDb } from '@/lib/db';
 import { detectEntry } from '@/lib/entry/entry-sources';
 import { createLogger } from '@/lib/logger';
@@ -127,11 +128,6 @@ export function parseWebhookPayload(payload, phoneNumberId) {
     return { messages, statuses };
 }
 
-async function defaultHandleMessage({ brand, message }, logger) {
-    // The bot flow is phase 6. Until then the message only creates or updates the lead's row.
-    logger.info('[WhatsApp] Message recorded; bot flow not built yet', { brandId: brand.id, step: brand.step, type: message.type });
-}
-
 async function trySend(sendText, waId, text, logger) {
     try {
         await sendText(waId, text);
@@ -179,7 +175,7 @@ async function processOne(message, { db, sendText, handleMessage, logger }) {
     if (!await claimMessage(db, message)) return 'duplicate';
 
     const [[brand]] = await db.query(
-        'SELECT id, wa_id, display_name, step, status, entry_source, entry_ref, opted_out_at, rate_count FROM brands WHERE wa_id = ? LIMIT 1',
+        'SELECT id, status, opted_out_at, rate_count FROM brands WHERE wa_id = ? LIMIT 1',
         [waId],
     );
     if (!brand) throw new Error('Brand row missing after insert');
@@ -211,7 +207,7 @@ async function processOne(message, { db, sendText, handleMessage, logger }) {
         return 'opted_in';
     }
 
-    await handleMessage({ brand, message }, logger);
+    await handleMessage({ brand, message });
     return 'handled';
 }
 

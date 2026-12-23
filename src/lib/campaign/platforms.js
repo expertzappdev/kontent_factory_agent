@@ -13,3 +13,35 @@ export function normalizeMix(mix) {
     if (chosen.reduce((sum, { count }) => sum + count, 0) !== TOTAL_POSTS) throw new Error(`The mix must add up to ${TOTAL_POSTS} posts`);
     return chosen;
 }
+
+/** The platforms that are switched on (LAUNCH_CHANNELS), in our order. All of them when it is not set. */
+export function enabledPlatforms(setting = process.env.LAUNCH_CHANNELS) {
+    if (!setting?.trim()) return PLATFORMS;
+    const wanted = setting.split(',').map((name) => name.trim().toLowerCase()).filter(Boolean);
+    const known = PLATFORMS.filter((platform) => wanted.includes(platform.toLowerCase()));
+    // A typing mistake must not quietly switch a platform off.
+    if (!known.length || known.length !== new Set(wanted).size) throw new Error('LAUNCH_CHANNELS must list linkedin, instagram or facebook');
+    return known;
+}
+
+export const mixText = (mix, separator = ' + ') => mix.map(({ platform, count }) => `${count} ${platform}`).join(separator);
+
+/**
+ * Every way to split the posts over these platforms, the recommended one first: [{ id, title, mix }]. With 3 platforms
+ * there are 10, as many as a WhatsApp list can show, and every title fits its 24 characters.
+ */
+export function mixOptions(platforms = enabledPlatforms()) {
+    const option = (...picks) => {
+        const mix = normalizeMix(picks.map((platform) => ({ platform, count: 1 })));
+        const id = `mix:${PLATFORMS.map((platform) => `${platform[0].toLowerCase()}${mix.find((entry) => entry.platform === platform)?.count || 0}`).join('')}`;
+        return { id, title: mixText(mix), mix };
+    };
+    const options = [
+        ...platforms.map((platform) => option(platform, platform, platform)),
+        ...platforms.flatMap((most) => platforms.filter((other) => other !== most).map((other) => option(most, most, other))),
+    ];
+    if (platforms.length === 3) return [{ ...option(...platforms), title: '1 each (recommended)' }, ...options];
+    if (platforms.length === 1) return options;
+    const best = options.find(({ mix }) => mix[0].platform === platforms[0] && mix[0].count === 2);
+    return [best, ...options.filter((entry) => entry !== best)];
+}

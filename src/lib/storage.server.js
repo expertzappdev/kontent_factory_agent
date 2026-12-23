@@ -1,4 +1,5 @@
 import 'server-only';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -11,7 +12,15 @@ export async function saveFile(folder, name, data) {
     await fs.mkdir(path.join(root, folder), { recursive: true });
     const target = path.join(root, folder, name);
     // Written beside the target and then renamed, so a crash never leaves half a file in place.
-    await fs.writeFile(`${target}.part`, data);
-    await fs.rename(`${target}.part`, target);
+    const part = `${target}.${crypto.randomUUID()}.part`; // Two saves at the same moment must not share it.
+    await fs.writeFile(part, data);
+    await fs.rename(part, target);
     return `${folder}/${name}`;
+}
+
+/** Reads a file by the path saveFile returned. */
+export function readSavedFile(saved) {
+    const parts = String(saved).split('/');
+    if (parts.length !== 2 || !parts.every((part) => SAFE_NAME.test(part) && !part.includes('..'))) throw new Error('Unsafe file name');
+    return fs.readFile(path.join(process.env.STORAGE_DIR || 'storage', ...parts));
 }

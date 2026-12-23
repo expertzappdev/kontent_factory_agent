@@ -2,13 +2,14 @@
 import http from 'node:http';
 import https from 'node:https';
 
-Object.assign(process.env, { LLM_PROVIDER: 'merge', MERGE_API_KEY: 'test', OPENROUTER_API_KEY: 'test', TAVILY_API_KEY: 'test' });
+Object.assign(process.env, { LLM_PROVIDER: 'merge', MERGE_API_KEY: 'test', OPENROUTER_API_KEY: 'test', TAVILY_API_KEY: 'test', WHATSAPP_ACCESS_TOKEN: 'test', WHATSAPP_PHONE_NUMBER_ID: '1000000000001' });
 
 export const world = {};
 export function resetWorld() {
     // pages: address -> html, or { status, body }. search: query -> results. ai: call -> answer (throw for a refusal).
     // picture: call -> PNG, or { status, headers } for a failure. review: call -> what the image reviewer finds.
-    Object.assign(world, { pages: {}, search: () => [], ai: () => { throw new Error('No AI answer set'); }, picture: () => { throw new Error('No image set'); }, review: () => 'none', pictures: [], reviews: [], requests: [], searches: [], aiCalls: [] });
+    // unsafe: caption -> what the safety check finds, or ''. media: WhatsApp media id -> bytes. send: WhatsApp message -> false when Meta refuses it.
+    Object.assign(world, { pages: {}, search: () => [], ai: () => { throw new Error('No AI answer set'); }, picture: () => { throw new Error('No image set'); }, review: () => 'none', unsafe: () => '', media: {}, send: () => true, sent: [], uploads: [], checked: [], pictures: [], reviews: [], requests: [], searches: [], aiCalls: [] });
 }
 resetWorld();
 
@@ -66,6 +67,23 @@ function checkClaude5({ model, temperature, top_p: topP, max_output_tokens: limi
 }
 const refusal = (error) => Response.json({ error: { message: error.message, type: 'invalid_request_error', code: 'refused' } }, { status: error.status || 400 });
 
+/** WhatsApp: sends are kept in world.sent, uploads in world.uploads. */
+async function whatsappReply(url, { method = 'GET', body } = {}) {
+    if (url.startsWith('https://lookaside.')) return new Response(world.media[url.split('/').at(-1)]);
+    if (url.endsWith('/messages')) {
+        const message = JSON.parse(body);
+        if (!world.send(message)) return Response.json({ error: { message: 'Meta is down', code: 1 } }, { status: 500 });
+        world.sent.push(message);
+        return Response.json({ messages: [{ id: `out-${world.sent.length}` }] });
+    }
+    if (method === 'POST' && url.endsWith('/media')) {
+        world.uploads.push(Buffer.from(await body.get('file').arrayBuffer()));
+        return Response.json({ id: `up-${world.uploads.length}` });
+    }
+    const id = url.split('/').at(-1);
+    return Response.json({ url: `https://lookaside.fbsbx.com/${id}`, mime_type: 'image/png', file_size: world.media[id]?.length });
+}
+
 /** The image model. An edit carries the template as a file; a plain request is JSON. */
 async function pictureReply(body) {
     const fields = typeof body === 'string' ? JSON.parse(body) : Object.fromEntries(body);
@@ -80,16 +98,27 @@ async function pictureReply(body) {
 async function reviewReply(body) {
     const { messages, model, response_format: format } = JSON.parse(body);
     try { checkFormat(format?.json_schema); } catch (error) { return refusal(error); }
+    const answer = (content) => Response.json({ id: 'r', created: 1, model, choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify(content) }, finish_reason: 'stop' }] });
+    if (messages[0].content.startsWith('Safety check')) {
+        const parts = [messages.at(-1).content].flat();
+        const caption = typeof parts[0] === 'string' ? parts[0] : parts[0].text;
+        world.checked.push({ caption, hasImage: parts.length === 2 });
+        try {
+            const reason = await world.unsafe(caption);
+            return answer({ verdict: reason ? 'unsafe' : 'ok', reason });
+        } catch (error) { return refusal(error); }
+    }
     const [facts, artwork] = messages.at(-1).content;
     const call = { ...JSON.parse(facts.text), artwork: Buffer.from(artwork.image_url.url.split(',')[1], 'base64') };
     world.reviews.push(call);
     const issue = await world.review(call);
     if (!issue) return Response.json({ error: { message: 'down' } }, { status: 500 });
-    return Response.json({ id: 'r', created: 1, model, choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify({ issue, evidence: 'Seen top left' }) }, finish_reason: 'stop' }] });
+    return answer({ issue, evidence: 'Seen top left' });
 }
 
 globalThis.fetch = async (input, init) => {
     const url = String(input?.url || input);
+    if (/^https:\/\/(?:graph\.facebook\.com|lookaside\.fbsbx\.com)\//.test(url)) return whatsappReply(url, init);
     const provider = url.includes('merge.dev') ? 'merge' : url.includes('openrouter.ai') ? 'openrouter' : null;
     if (!provider) throw new Error(`Unexpected request in a test: ${url}`);
     if (url.includes('/images/')) return pictureReply(init.body);

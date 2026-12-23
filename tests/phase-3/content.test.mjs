@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import config from '../../src/core/core-config.json' with { type: 'json' };
+import { BODY, goodPost } from '../support/good-post.mjs';
 import { briefAnswer, resetWorld, strategyAnswer, world } from '../support/network.mjs';
 
 const { formatForPlatform } = await import('@/core/lib/ai/engine/postFormatter');
@@ -19,23 +20,6 @@ const mix = (linkedin, instagram, facebook) => [{ platform: 'Facebook', count: f
 const HOOKS = ['My spade broke at 7 am.', 'Three minutes. That is all weeding took.', 'Your knees are not the problem.'];
 const hooksAnswer = (types = ['Facebook', 'LinkedIn Post', 'Instagram'], titles = HOOKS) => ({ posts: types.map((type, index) => ({ id: 'new', day: `Day ${index + 1}`, type, title: titles[index] })) });
 
-const BODY = `I bought the cheap one. Bad call.
-
-It bent in wet clay, and I lost a whole morning. (My neighbour laughed.) That's when I learned to check the weld first.
-
-• 30 minutes saved each week 🌱
-• No sore wrists 💪
-• One wipe and it's clean ✨
-
-So here's my rule now 🌿. Buy once, then look after it 🌻. Most people don't.
-
-Comment "spade" and I'll share the list.
-
-#gardening #tools`;
-const reply = ({ hook = HOOKS[0], body = BODY, score = 95, tail = '' } = {}) => `${hook}\n\n${body}\n\n<image_prompt>A spade</image_prompt>\n<video_prompt>Opening shot</video_prompt>
-<self_audit>{"score": ${score}, "checks": {}, "feedback": "Sharper ending"}</self_audit>\n<image_text>{"aspect_ratio": "4:5", "headlines": [{"angle": "pain", "text": "Your spade is slowing you down", "cta": "Check the weld"}]}</image_text>${tail}`;
-/** Answers a post request with the hook it was given. */
-const goodPost = ({ prompt }, options = {}) => reply({ hook: /verbatim with this text:\n(.+)/.exec(prompt)[1], ...options });
 const answers = (changes = {}) => (call) => ({ brief: () => briefAnswer(), strategy: () => strategyAnswer(), hooks: () => hooksAnswer(), post: goodPost, ...changes })[call.kind](call);
 const calls = (kind) => world.aiCalls.filter((call) => call.kind === kind);
 const plan = { brand, campaign: { name: 'Acme - May', objective: 'Sales', description: 'Sell spades', calendar_duration: '7 Days', language: 'English', tone: 'Default Brand Tone' }, research: { trends: '', painPoints: '' }, strategy: strategyAnswer() };
