@@ -19,7 +19,7 @@ import { downloadMedia, sendButtons, sendList, sendText } from '@/lib/whatsapp/c
 
 const logger = createLogger({ area: 'bot' });
 const MIN_DESCRIPTION = 10;
-const SKIP = /^\s*(?:skip|no|none|no image)[.!]?\s*$/i;
+const SKIP = /^\s*(?:skip|no|none|no image|you decide|not sure)[.!]?\s*$/i;
 
 const tellText = (lead, text) => tell(lead.id, (waId) => sendText(waId, text));
 const tellButtons = (lead, { text, buttons }) => tell(lead.id, (waId) => sendButtons(waId, text, buttons));
@@ -50,16 +50,16 @@ function inBackground(lead, background, work) {
 
 const WEBSITE_STEPS = ['awaiting_website', 'awaiting_description'];
 
-/** The website passed: ask for the template, and prepare the campaign while the lead looks for one. */
+/** The website passed: ask what the posts are for, and read the website meanwhile. */
 async function acceptWebsite(lead, from, fields, background) {
     await db.query(
         `INSERT INTO campaigns (id, brand_id, created_at, updated_at) VALUES (?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
          ON DUPLICATE KEY UPDATE brand_id = VALUES(brand_id)`,
         [crypto.randomUUID(), lead.id],
     );
-    if (!await move(lead, from, 'awaiting_template', fields)) return;
+    if (!await move(lead, from, 'awaiting_goal', fields)) return;
     background(() => runCampaign(lead.id));
-    await tellButtons(lead, say.ASK_TEMPLATE);
+    await tellButtons(lead, say.ASK_GOAL);
 }
 
 async function checkWebsite(lead, url, background) {
@@ -102,6 +102,55 @@ async function checkDescription(lead, about, background) {
     if (status !== 'blocked') return tellText(lead, say.TRY_LATER);
     await db.query('UPDATE brands SET block_reason = ?, updated_at = UTC_TIMESTAMP(6) WHERE id = ?', [`category:${category}`, lead.id]);
     return tellText(lead, say.DESCRIPTION_REFUSED);
+}
+
+// What the lead wants from the posts. `choices` turns a button into the answer the brief gets, and an empty one leaves it to the
+// AI. A question with `max` also takes the lead's own words, up to that many characters.
+const QUESTIONS = {
+    awaiting_goal: { key: 'goal', ask: say.ASK_GOAL, next: 'awaiting_offer', choices: { 'goal:leads': 'Lead generation', 'goal:sales': 'Sales', 'goal:known': 'Brand awareness' } },
+    awaiting_offer: { key: 'offer', ask: say.ASK_OFFER, next: 'awaiting_action', choices: { 'offer:skip': '' }, max: 300 },
+    awaiting_action: { key: 'action', ask: say.ASK_ACTION, next: 'awaiting_template', choices: { 'action:visit': 'Visit our website', 'action:message': 'Message us', 'action:call': 'Book a call' }, max: 120 },
+};
+
+/** The lead's words on one line, without the marks that separate data in our prompts, and cut between two words. */
+function ownWords(text, max) {
+    const words = text.replace(/[<>\s]+/g, ' ').trim();
+    return words.length <= max ? words : words.slice(0, max + 1).replace(/\s\S*$/, '').slice(0, max);
+}
+
+/** Saves the answer and the step in one statement, so the first answer counts. After the last one the campaign can be planned. */
+async function saveAnswer(lead, { key, next }, answer, background) {
+    const [{ affectedRows }] = await db.query(
+        `UPDATE brands b JOIN campaigns c ON c.brand_id = b.id
+         SET b.step = ?, b.updated_at = UTC_TIMESTAMP(6), c.brief_json = JSON_SET(COALESCE(c.brief_json, '{}'), ?, ?)
+         WHERE b.id = ? AND b.step = ?`,
+        [next, `$.${key}`, answer, lead.id, lead.step],
+    );
+    if (!affectedRows) return;
+    if (!QUESTIONS[next]) background(() => runCampaign(lead.id));
+    await tellButtons(lead, QUESTIONS[next]?.ask ?? say.ASK_TEMPLATE);
+}
+
+async function answerQuestion(lead, message, background) {
+    const question = QUESTIONS[lead.step];
+    const { ask, choices, max } = question;
+    const typed = message.type === 'text' ? message.text || '' : '';
+    const button = message.buttonId || ask.buttons.find(({ title }) => title.toLowerCase() === typed.trim().toLowerCase())?.id;
+    const answer = choices[button] ?? (max && SKIP.test(typed) ? '' : undefined);
+    if (answer !== undefined) {
+        await saveAnswer(lead, question, answer, background);
+        return;
+    }
+    const words = max ? ownWords(typed, max) : '';
+    if (!/[\p{L}\p{N}]{2}/u.test(words)) {
+        await tellButtons(lead, ask);
+        return;
+    }
+    inBackground(lead, background, async () => {
+        const { status } = await checkCategory({ url: lead.website_url, about: words });
+        if (status === 'allowed') await saveAnswer(lead, question, words, background);
+        else await tellText(lead, status === 'blocked' ? say.ANSWER_REFUSED : say.TRY_LATER);
+    });
 }
 
 /** The template question is answered. With one platform there is nothing left to choose. */
@@ -171,6 +220,9 @@ const steps = {
         if (about.length < MIN_DESCRIPTION) return tellText(lead, say.DESCRIPTION_SHORT);
         return inBackground(lead, background, () => checkDescription(lead, about, background));
     },
+    awaiting_goal: answerQuestion,
+    awaiting_offer: answerQuestion,
+    awaiting_action: answerQuestion,
     async awaiting_template(lead, message, background) {
         if (message.type === 'image') await takeTemplate(lead, message, background);
         else if (message.buttonId === 'template:skip' || (message.type === 'text' && SKIP.test(message.text))) await askPlatforms(lead, {}, background);
@@ -184,7 +236,10 @@ const steps = {
     scheduled: answerReady,
     live: answerReady,
 };
-const BUTTON_STEPS = { template: ['awaiting_template'], mix: ['awaiting_platforms'], post: ['generating', 'preview_sent', 'link_opened', 'connected', 'scheduled', 'live'] };
+const BUTTON_STEPS = {
+    goal: ['awaiting_goal'], offer: ['awaiting_offer'], action: ['awaiting_action'], template: ['awaiting_template'], mix: ['awaiting_platforms'],
+    post: ['generating', 'preview_sent', 'link_opened', 'connected', 'scheduled', 'live'],
+};
 
 /** Answers one message from a lead. `background` runs work after the reply; in the app it is Next's `after`. */
 export async function handleMessage({ brand, message }, background = after) {

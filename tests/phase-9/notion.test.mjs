@@ -17,7 +17,7 @@ test('a lead is listed from the first message, and only changes are sent again',
     assert.deepEqual([page.WhatsApp, page.Stage, page.Status, page['Entry Source'], page['Entry Ref'], page.Name], ['+919800099999', 'Started', 'Active', 'Demo', 'demo', 'Asha']);
     assert.equal(lead.notion_page_id, 'page-1');
     assert.equal(await syncNotion(), 0, 'nothing changed');
-    await pool.query("UPDATE brands SET step = 'awaiting_template', website_url = 'https://acme.example/', updated_at = UTC_TIMESTAMP(6)");
+    await pool.query("UPDATE brands SET step = 'awaiting_offer', website_url = 'https://acme.example/', updated_at = UTC_TIMESTAMP(6)");
     assert.equal(await syncNotion(), 1);
     assert.deepEqual([pageOf(lead).Stage, pageOf(lead).Website, world.notionPages.size], ['Website shared', 'https://acme.example/', 1]);
 });

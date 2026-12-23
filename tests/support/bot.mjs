@@ -76,12 +76,15 @@ export async function send(...messages) {
     return world.sent.slice(before).map(said);
 }
 export const said = ({ type, text: body, interactive }) => (type === 'text' ? body.body : interactive.header ? `[image] ${interactive.body.text}` : interactive.body.text);
-export const lead = async (waId = LEAD) => (await pool.query('SELECT b.*, c.status AS campaign, c.platform_mix_json, c.posts_json, c.generation_attempts, c.generation_started_at, c.error FROM brands b LEFT JOIN campaigns c ON c.brand_id = b.id WHERE b.wa_id = ?', [waId]))[0][0];
+export const lead = async (waId = LEAD) => (await pool.query('SELECT b.*, c.status AS campaign, c.platform_mix_json, c.brief_json, c.posts_json, c.generation_attempts, c.generation_started_at, c.error FROM brands b LEFT JOIN campaigns c ON c.brand_id = b.id WHERE b.wa_id = ?', [waId]))[0][0];
 export const posts = async () => JSON.parse((await lead()).posts_json);
 export const asked = (kind) => world.aiCalls.filter((call) => call.kind === kind).length;
 export const minutesLater = (minutes) => pool.query('UPDATE campaigns SET updated_at = updated_at - INTERVAL ? MINUTE, generation_started_at = generation_started_at - INTERVAL ? MINUTE', [minutes, minutes]);
-export const toPlatforms = () => send(text('hi'), text('acme.example'), tap('template:skip'));
+/** The lead taps an answer to each of the 3 questions. */
+export const answerAll = (from) => [tap('goal:sales', from), tap('offer:skip', from), tap('action:visit', from)];
+export const toPlatforms = () => send(text('hi'), text('acme.example'), ...answerAll(), tap('template:skip'));
 export const { text: ASK_TEMPLATE } = say.ASK_TEMPLATE;
+export const { text: ASK_GOAL } = say.ASK_GOAL;
 export const MIX = [{ platform: 'LinkedIn', count: 1 }, { platform: 'Instagram', count: 1 }, { platform: 'Facebook', count: 1 }];
 export const CREATING = say.creating(MIX);
 

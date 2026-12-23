@@ -75,7 +75,7 @@ test('category check: allowed, blocked, and unknown is never "allowed"', async (
 
 test('the brief fills only what a person would, everything else is the form default', async () => {
     const { brand } = await buildBrand(page);
-    const campaign = await writeBrief(brand, new Date('2026-12-31T23:30:00Z'));
+    const campaign = await writeBrief(brand, {}, new Date('2026-12-31T23:30:00Z'));
     assert.deepEqual(campaign, {
         name: 'Acme Clinics - December 2026 Strategy', objective: 'Sales', description: briefAnswer().description, primary_cta: 'Shop the tools',
         audience_description: 'Home gardeners in Indian cities', audience_type: 'B2C', offering_type: 'Product', claim_restrictions: '', calendar_duration: '7 Days',
@@ -98,6 +98,22 @@ test('brief limits: long text is cut at a sentence, short text or a made-up obje
     }
     world.ai = () => briefAnswer({ description: 'Buy now.' });
     await assert.rejects(writeBrief(brand), /too short/);
+});
+
+test('the lead\'s answers win over the AI, and an offer keeps the lead\'s own words', async () => {
+    const { brand } = await buildBrand(page);
+    const offer = '20% off on all spades until Sunday';
+    const campaign = await writeBrief(brand, { goal: 'Lead generation', offer, action: 'Message us' });
+    assert.deepEqual([campaign.objective, campaign.primary_cta, campaign.description], ['Lead generation', 'Message us', `Promote: ${offer}. ${briefAnswer().description}`]);
+    const { prompt } = world.aiCalls.at(-1);
+    assert.match(prompt, /<owner_answers>\nObjective: Lead generation\nWhat to promote: 20% off on all spades until Sunday\nWhat readers should do: Message us\n<\/owner_answers>/);
+
+    world.ai = () => briefAnswer({ description: 'Gardeners get more done with better tools. '.repeat(30) });
+    const long = await writeBrief(brand, { goal: 'Sales', offer: `${'spade '.repeat(49)}now!`, action: '' });
+    assert.ok(long.description.length <= 600 && long.description.startsWith('Promote: spade') && long.description.includes('now! Gardeners') && long.description.endsWith('tools.'), long.description);
+    assert.equal(long.primary_cta, 'Shop the tools');
+    await writeBrief(brand, { goal: '', offer: '', action: '' });
+    assert.doesNotMatch(world.aiCalls.at(-1).prompt, /<owner_answers>/);
 });
 
 test('claim rules are required for regulated industries only, and the audience is written only when the brand has none', async () => {

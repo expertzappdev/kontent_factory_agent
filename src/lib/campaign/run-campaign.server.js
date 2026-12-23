@@ -92,13 +92,32 @@ async function loadBrand(job) {
     return brand;
 }
 
-/** Everything that does not need the lead's platforms: brand, research, brief and strategy. */
+const NO_ANSWERS = "JSON_EXTRACT(brief_json, '$.action') IS NULL"; // The last question the lead answers.
+const NO_PLATFORMS = 'platform_mix_json IS NULL';
+
+/**
+ * Ends this run when the lead has not answered yet; their answer starts the next one. They may answer at this very moment.
+ * Then the lease stays, and this run goes on with what they said.
+ */
+async function pause(job, missing) {
+    if (await release(job, `AND ${missing}`)) return true;
+    const [[row]] = await db.query(`SELECT brief_json, platform_mix_json FROM campaigns WHERE id = ? AND NOT (${missing})`, [job.id]);
+    if (!row) throw new LeaseLost();
+    Object.assign(job, row);
+    return false;
+}
+
+/** Everything that does not need the lead's platforms: brand, research, brief and strategy. Null while questions are open. */
 async function loadPlan(job) {
     const brand = await loadBrand(job);
-    if (job.brief_json) return { brand, ...JSON.parse(job.brief_json) };
-    const prepared = await prepareCampaign(brand);
+    const answered = () => JSON.parse(job.brief_json || '{}');
+    if (answered().action === undefined && await pause(job, NO_ANSWERS)) return null;
+    // First only the lead's answers, later the finished plan as well.
+    const { strategy, ...answers } = answered();
+    if (strategy) return { brand, strategy, ...answers };
+    const prepared = await prepareCampaign(brand, answers);
     // Posts get attempts of their own.
-    await save(job, { brief_json: JSON.stringify(prepared), generation_attempts: 0 });
+    await save(job, { brief_json: JSON.stringify({ ...answers, ...prepared }), generation_attempts: 0 });
     job.generation_attempts = 0;
     return { brand, ...prepared };
 }
@@ -241,13 +260,8 @@ export async function runCampaign(brandId) {
     try {
         if (job.generation_attempts >= MAX_ATTEMPTS) throw new Error('The server stopped while the posts were being made');
         const plan = await loadPlan(job);
-        if (!job.platform_mix_json) {
-            // The lead may choose at this very moment. Then the lease stays, and this run goes on to the posts.
-            if (await release(job, 'AND platform_mix_json IS NULL')) return 'waiting_for_platforms';
-            const [[row]] = await db.query('SELECT platform_mix_json FROM campaigns WHERE id = ?', [job.id]);
-            if (!row?.platform_mix_json) throw new LeaseLost();
-            job.platform_mix_json = row.platform_mix_json;
-        }
+        if (!plan) return 'waiting_for_answers';
+        if (!job.platform_mix_json && await pause(job, NO_PLATFORMS)) return 'waiting_for_platforms';
         const [[lead]] = await db.query('SELECT template_image_path FROM brands WHERE id = ?', [job.brand_id]);
         job.template_image_path = lead?.template_image_path;
         await sendPreviews(job, await makePosts(job, plan));
@@ -276,9 +290,10 @@ export async function resumeCampaigns() {
     const now = Date.now();
     const [rows] = await db.query(
         `SELECT c.brand_id FROM campaigns c JOIN brands b ON b.id = c.brand_id
-         WHERE c.status IN ('preparing', 'generating') AND (c.status = 'generating' OR c.brief_json IS NULL)
+         WHERE c.status IN ('preparing', 'generating')
+           AND (c.status = 'generating' OR b.profile_json IS NULL OR (JSON_EXTRACT(c.brief_json, '$.action') IS NOT NULL AND JSON_EXTRACT(c.brief_json, '$.strategy') IS NULL))
            AND (c.generation_started_at < ? OR (c.generation_started_at IS NULL AND (c.generation_attempts = 0 OR c.updated_at < ?)))
-           AND b.status = 'active' AND b.opted_out_at IS NULL AND b.step IN ('awaiting_template', 'awaiting_platforms', 'generating')
+           AND b.status = 'active' AND b.opted_out_at IS NULL AND b.step IN ('awaiting_goal', 'awaiting_offer', 'awaiting_action', 'awaiting_template', 'awaiting_platforms', 'generating')
          ORDER BY c.updated_at LIMIT ?`,
         [new Date(now - LEASE_MS), new Date(now - RETRY_AFTER_MS), BATCH],
     );

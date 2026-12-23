@@ -15,7 +15,7 @@ async function adLead(step, more = {}) {
 
 test('each step is reported once, and only what really happened', async () => {
     const lead = await adLead('awaiting_website');
-    for (const [step, expected] of [['awaiting_website', []], ['awaiting_template', ['LeadSubmitted']], ['generating', []], ['preview_sent', ['ViewContent']], ['link_opened', ['InitiateCheckout']], ['live', ['QualifiedLead']]]) {
+    for (const [step, expected] of [['awaiting_website', []], ['awaiting_goal', ['LeadSubmitted']], ['awaiting_action', []], ['awaiting_template', []], ['generating', []], ['preview_sent', ['ViewContent']], ['link_opened', ['InitiateCheckout']], ['live', ['QualifiedLead']]]) {
         await pool.query('UPDATE brands SET step = ? WHERE id = ?', [step, lead.id]);
         world.metaCalls = [];
         assert.equal(await sendAdEvents(), expected.length);

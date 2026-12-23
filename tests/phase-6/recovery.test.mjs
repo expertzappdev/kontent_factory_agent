@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CREATING, answers, asked, deliver, holdImages, lead, minutesLater, pool, posts, resumeCampaigns, runCampaign, said, say, send, settle, tap, text, toPlatforms } from '../support/bot.mjs';
+import { CREATING, answerAll, answers, asked, deliver, holdImages, lead, minutesLater, pool, posts, resumeCampaigns, runCampaign, said, say, send, settle, tap, text, toPlatforms } from '../support/bot.mjs';
 import { goodPost } from '../support/good-post.mjs';
 import { strategyAnswer, world } from '../support/network.mjs';
 
@@ -10,7 +10,8 @@ test('platforms chosen while the campaign is still being prepared: one run does 
     world.ai = answers({ strategy: async () => { await strategy; return strategyAnswer(); } });
     await send(text('hi'));
     await deliver(text('acme.example'));
-    while ((await lead()).step !== 'awaiting_template') await new Promise((resolve) => setTimeout(resolve, 10));
+    while ((await lead()).step !== 'awaiting_goal') await new Promise((resolve) => setTimeout(resolve, 10));
+    for (const answer of answerAll()) await deliver(answer);
     await deliver(tap('template:skip'));
     await deliver(tap('mix:ok'));
     assert.equal(await runCampaign((await lead()).id), 'nothing_to_do');

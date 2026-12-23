@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS campaigns (
   generation_attempts    TINYINT      NOT NULL DEFAULT 0,
   generated_at           DATETIME(6)  NULL,
   error                  VARCHAR(255) NULL,
-  brief_json             LONGTEXT     NULL,   -- auto-brief + research + strategy, saved so a retry can resume
+  brief_json             LONGTEXT     NULL,   -- the lead's 3 answers, then auto-brief + research + strategy, saved so a retry can resume
   posts_json             LONGTEXT     NULL,
   version                INT          NOT NULL DEFAULT 0,
   next_publish_at        DATETIME(6)  NULL,

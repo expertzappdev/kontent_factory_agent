@@ -23,8 +23,8 @@ async function twice(step, run, problemWith) {
 const isStandInStrategy = (strategy, brand) => strategy.theme === `${brand.name || 'Brand'} growth plan` && strategy.key_messages?.[0] === 'We solve a real business problem.';
 
 /** Everything that does not depend on the lead's platforms, so it can run while they are still answering. */
-export async function prepareCampaign(brand) {
-    const [research, campaign] = await Promise.all([performDeepResearch({}, brand), writeBrief(brand)]);
+export async function prepareCampaign(brand, answers) {
+    const [research, campaign] = await Promise.all([performDeepResearch({}, brand), writeBrief(brand, answers)]);
     const strategy = await twice('Strategy', () => developContentStrategy(campaign, brand, research), (result) => isStandInStrategy(result, brand) && 'the AI gave no strategy');
     return { campaign, research, strategy };
 }

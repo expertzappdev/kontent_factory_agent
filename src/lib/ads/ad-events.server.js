@@ -8,8 +8,8 @@ const BATCH = 50;
 const NO_DATASET = 33; // Meta's subcode for "no such object, or no permission for it".
 
 // Meta knows a fixed list of names for WhatsApp. These are the ones that say what really happened; nobody buys anything here.
-const STEPS = ['awaiting_template', 'awaiting_platforms', 'generating', 'preview_sent', 'link_opened', 'connected', 'scheduled', 'live'];
-const EVENTS = { LeadSubmitted: 'awaiting_template', ViewContent: 'preview_sent', InitiateCheckout: 'link_opened', QualifiedLead: 'connected' };
+const STEPS = ['awaiting_goal', 'awaiting_offer', 'awaiting_action', 'awaiting_template', 'awaiting_platforms', 'generating', 'preview_sent', 'link_opened', 'connected', 'scheduled', 'live'];
+const EVENTS = { LeadSubmitted: 'awaiting_goal', ViewContent: 'preview_sent', InitiateCheckout: 'link_opened', QualifiedLead: 'connected' };
 
 /**
  * Tells Meta how far the leads from its ads got, so the ads can look for similar people. Only for leads that came from an ad.

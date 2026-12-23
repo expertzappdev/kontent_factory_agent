@@ -19,8 +19,22 @@ export const DESCRIPTION_REFUSED = "Sorry, we can't create posts for this kind o
 export const DESCRIPTION_SHORT = 'Please tell us in one line what your business does, for example "We sell handmade shoes online".';
 export const TRY_LATER = 'Sorry, something went wrong on our side. Please send that again in a few minutes.';
 
+export const ASK_GOAL = {
+    text: 'Great, got it! Now 3 quick questions, so the posts fit your business.\n\n*1 of 3:* What is the goal of these posts?',
+    buttons: [{ id: 'goal:leads', title: 'Get enquiries' }, { id: 'goal:sales', title: 'Sell more' }, { id: 'goal:known', title: 'Get known' }],
+};
+export const ASK_OFFER = {
+    text: '*2 of 3:* What should we promote? Tell us the product, service or offer in one message, for example "20% off on all running shoes this week".\n\nNothing special? Tap You decide.',
+    buttons: [{ id: 'offer:skip', title: 'You decide' }],
+};
+export const ASK_ACTION = {
+    text: '*3 of 3:* What should people do after seeing the post? Tap one, or write your own.',
+    buttons: [{ id: 'action:visit', title: 'Visit website' }, { id: 'action:message', title: 'Message us' }, { id: 'action:call', title: 'Book a call' }],
+};
+export const ANSWER_REFUSED = "Sorry, we can't create posts for that. Please send a different answer.";
+
 export const ASK_TEMPLATE = {
-    text: 'Great, got it! Now send a template or reference image, and your posts will follow its style.\n\nNo image? Tap Skip.',
+    text: 'Thanks, that helps! Now send a template or reference image, and your posts will follow its style.\n\nNo image? Tap Skip.',
     buttons: [{ id: 'template:skip', title: 'Skip' }],
 };
 export const BAD_TEMPLATE = {

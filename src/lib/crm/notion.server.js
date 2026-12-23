@@ -34,7 +34,8 @@ const select = (name) => ({ select: name ? { name } : null });
 const date = (value) => ({ date: value ? { start: value } : null });
 
 const STAGES = {
-    started: 'Started', awaiting_website: 'Started', awaiting_description: 'Website shared', awaiting_template: 'Website shared', awaiting_platforms: 'Website shared', generating: 'Website shared',
+    started: 'Started', awaiting_website: 'Started', awaiting_description: 'Website shared',
+    awaiting_goal: 'Website shared', awaiting_offer: 'Website shared', awaiting_action: 'Website shared', awaiting_template: 'Website shared', awaiting_platforms: 'Website shared', generating: 'Website shared',
     preview_sent: 'Creatives delivered', link_opened: 'Link opened', connected: 'Connected', scheduled: 'Scheduled', live: 'Live',
 };
 const STATUSES = { active: 'Active', completed: 'Completed', blocked: 'Blocked', abandoned: 'Abandoned', cleaned: 'Cleaned up' };

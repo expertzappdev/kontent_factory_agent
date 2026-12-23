@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { ASK_TEMPLATE, PAGE, answers, asked, deliver, id, image, lead, pool, said, say, send, settle, tap, text, toPlatforms } from '../support/bot.mjs';
+import { ASK_GOAL, ASK_TEMPLATE, PAGE, answerAll, answers, asked, deliver, id, image, lead, pool, said, say, send, settle, tap, text, toPlatforms } from '../support/bot.mjs';
 import { world } from '../support/network.mjs';
 import { LEAD } from '../support/whatsapp.mjs';
 
 test('the whole conversation, from hello to 3 marked previews', async () => {
     assert.deepEqual(await send(text("Hi, I'd like a demo (ref: demo)")), [say.welcome('demo')]);
-    assert.deepEqual(await send(text('It is acme.example')), [say.checking('acme.example'), ASK_TEMPLATE]);
+    assert.deepEqual(await send(text('It is acme.example')), [say.checking('acme.example'), ASK_GOAL]);
+    assert.deepEqual([asked('brand'), asked('brief')], [1, 0], 'the website is read while the lead answers');
+    assert.deepEqual(await send(...answerAll()), [say.ASK_OFFER.text, say.ASK_ACTION.text, ASK_TEMPLATE]);
     assert.equal(asked('strategy'), 1, 'the campaign is prepared while the lead looks for a template');
     assert.equal(asked('hooks'), 0);
     const [question] = await send(image());
@@ -35,7 +37,7 @@ test('the whole conversation, from hello to 3 marked previews', async () => {
 test('an ad lead gets the short hello, and a link in the first message is used at once', async () => {
     assert.deepEqual(await send(text('Hi', LEAD, { referral: { source_id: '1' } })), [say.welcome('ctwa_ad')]);
     assert.doesNotMatch(say.welcome('ctwa_ad'), /We are KontentGro/);
-    assert.deepEqual(await send(text('Hi, my site is https://acme.example', '1000001')), [say.checking('acme.example'), ASK_TEMPLATE]);
+    assert.deepEqual(await send(text('Hi, my site is https://acme.example', '1000001')), [say.checking('acme.example'), ASK_GOAL]);
 });
 
 test('website: no link, a private address, a shared site without a page, a refused site and a refused category', async () => {
@@ -51,7 +53,7 @@ test('website: no link, a private address, a shared site without a page, a refus
     world.ai = answers({ category: () => { throw new Error('down'); } });
     assert.deepEqual(await send(text('acme.example')), [say.checking('acme.example'), say.TRY_LATER]);
     world.ai = answers();
-    assert.equal((await send(text('acme.example'))).at(-1), ASK_TEMPLATE);
+    assert.equal((await send(text('acme.example'))).at(-1), ASK_GOAL);
     assert.equal((await lead()).block_reason, null);
 });
 
@@ -62,7 +64,7 @@ test('one website, one trial, also when two leads send it at the same moment', a
     world.pages['https://www.acme.example/about'] = PAGE;
     await settle();
     const replies = world.sent.slice(before).map(said);
-    assert.equal(replies.filter((reply) => reply === ASK_TEMPLATE).length, 1, replies.join('\n'));
+    assert.equal(replies.filter((reply) => reply === ASK_GOAL).length, 1, replies.join('\n'));
     assert.deepEqual(await send(text('acme.example', '1000003')), [say.WEBSITE_USED]);
     const [rows] = await pool.query("SELECT id FROM brands WHERE website_domain = 'acme.example'");
     assert.equal(rows.length, 1);
@@ -73,20 +75,21 @@ test('a site that tells nothing: one line from the lead is checked and used, and
     assert.deepEqual(await send(text('shoes')), [say.DESCRIPTION_SHORT]);
     world.ai = answers({ category: ({ prompt }) => ({ category: /casino/.test(prompt) ? 'gambling' : 'none', industry: 'Retail' }) });
     assert.deepEqual(await send(text('We run an online casino')), [say.DESCRIPTION_REFUSED]);
-    assert.deepEqual(await send(text('We sell handmade shoes online')), [ASK_TEMPLATE]);
+    assert.deepEqual(await send(text('We sell handmade shoes online')), [ASK_GOAL]);
     const row = await lead();
     assert.deepEqual([row.website_domain, row.description, row.industry], [null, 'We sell handmade shoes online', 'Retail']);
+    await send(...answerAll());
     assert.match(world.aiCalls.find(({ kind }) => kind === 'strategy').prompt, /handmade shoes/);
 });
 
 test('a wrong link can be corrected instead of answering the question', async () => {
     await send(text('hi'), text('acmee.example'));
-    assert.deepEqual(await send(text('sorry, acme.example')), [say.checking('acme.example'), ASK_TEMPLATE]);
+    assert.deepEqual(await send(text('sorry, acme.example')), [say.checking('acme.example'), ASK_GOAL]);
     assert.equal((await lead()).website_domain, 'acme.example');
 });
 
 test('template: skip in words, a bad file, and an album counts as one answer', async () => {
-    await send(text('hi'), text('acme.example'));
+    await send(text('hi'), text('acme.example'), ...answerAll());
     assert.deepEqual(await send(text('what?'), image('99'), { id: id(), from: LEAD, type: 'document' }), [ASK_TEMPLATE, say.BAD_TEMPLATE.text, say.BAD_TEMPLATE.text]);
     const before = world.sent.length;
     await deliver(image('11'), image('12'), image('11'));
@@ -95,7 +98,7 @@ test('template: skip in words, a bad file, and an album counts as one answer', a
     assert.equal((await lead()).step, 'awaiting_platforms');
     assert.deepEqual(await send(image('12'), tap('template:skip')), []);
 
-    await send(text('hi', '1000001'), text('other.example', '1000001'), text('We sell handmade shoes online', '1000001'));
+    await send(text('hi', '1000001'), text('other.example', '1000001'), text('We sell handmade shoes online', '1000001'), ...answerAll('1000001'));
     assert.match((await send(text('Skip.', '1000001')))[0], /Is that OK\?/);
     assert.equal((await lead('1000001')).template_image_path, null);
 });
@@ -123,7 +126,7 @@ test('a switched-off platform is not offered and not accepted; with one platform
     await send(tap('mix:l1i1f1'));
     assert.equal(world.sent.at(-1).interactive.action.sections[0].rows.length, 4);
     process.env.LAUNCH_CHANNELS = 'linkedin';
-    await send(text('hi', '1000001'), text('We are at other.example', '1000001'), text('We sell handmade shoes online', '1000001'), tap('template:skip', '1000001'));
+    await send(text('hi', '1000001'), text('We are at other.example', '1000001'), text('We sell handmade shoes online', '1000001'), ...answerAll('1000001'), tap('template:skip', '1000001'));
     const row = await lead('1000001');
     assert.deepEqual([row.step, JSON.parse(row.platform_mix_json)], ['preview_sent', [{ platform: 'LinkedIn', count: 3 }]]);
 });
