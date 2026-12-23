@@ -12,12 +12,14 @@ import { runCampaign } from '@/lib/campaign/run-campaign.server';
 import { prepareTemplate } from '@/lib/campaign/template-image.server';
 import { db } from '@/lib/db';
 import { createLogger } from '@/lib/logger';
+import { createLaunchLink } from '@/lib/launch/link.server';
 import { saveFile } from '@/lib/storage.server';
-import { downloadMedia, sendButtons, sendList, sendText } from '@/lib/whatsapp/client.server';
+import { trialEnd } from '@/lib/trial';
+import { downloadMedia, sendButtons, sendLink, sendList, sendText } from '@/lib/whatsapp/client.server';
 
 const logger = createLogger({ area: 'bot' });
-const TRIAL_DAYS = 7;
 const MIN_DESCRIPTION = 10;
+const ASKS_LINK = /^\W*(?:new\s+)?link\W*$/i;
 const SKIP = /^\s*(?:skip|no|none|no image)[.!]?\s*$/i;
 
 const tellText = (lead, text) => tell(lead.id, (waId) => sendText(waId, text));
@@ -153,6 +155,16 @@ async function answerPlatforms(lead, message, background) {
     await tell(lead.id, (waId) => sendList(waId, text, button, rows));
 }
 
+/** The posts are made: the lead gets a link to the page where they are posted, as often as they ask. */
+async function answerReady(lead, message) {
+    if (message.buttonId === 'post:now' || (message.type === 'text' && ASKS_LINK.test(message.text))) {
+        const url = await createLaunchLink(lead.id);
+        await tell(lead.id, (waId) => sendLink(waId, say.LAUNCH_LINK.text, say.LAUNCH_LINK.button, url));
+        return;
+    }
+    await tellButtons(lead, ['scheduled', 'live'].includes(lead.step) ? say.POSTS_PLANNED : say.PREVIEWS_SENT);
+}
+
 const steps = {
     async started(lead, message, background) {
         if (!await move(lead, ['started'], 'awaiting_website')) return;
@@ -177,9 +189,13 @@ const steps = {
     },
     awaiting_platforms: answerPlatforms,
     generating: (lead, message) => (message.type === 'image' ? undefined : tellText(lead, say.STILL_CREATING)),
-    preview_sent: (lead) => tellText(lead, say.PREVIEWS_SENT),
+    preview_sent: answerReady,
+    link_opened: answerReady,
+    connected: answerReady,
+    scheduled: answerReady,
+    live: answerReady,
 };
-const BUTTON_STEP = { template: 'awaiting_template', mix: 'awaiting_platforms' };
+const BUTTON_STEPS = { template: ['awaiting_template'], mix: ['awaiting_platforms'], post: ['preview_sent', 'link_opened', 'connected', 'scheduled', 'live'] };
 
 /** Answers one message from a lead. `background` runs work after the reply; in the app it is Next's `after`. */
 export async function handleMessage({ brand, message }, background = after) {
@@ -189,13 +205,13 @@ export async function handleMessage({ brand, message }, background = after) {
         [brand.id],
     );
     // A button from an earlier question, tapped again or late.
-    if (message.buttonId && BUTTON_STEP[message.buttonId.split(':')[0]] !== lead.step) return;
+    if (message.buttonId && !BUTTON_STEPS[message.buttonId.split(':')[0]]?.includes(lead.step)) return;
     if (lead.status !== 'active') {
         // `tell` is silent for a lead that is not active, and this one still deserves an answer.
         await sendText(message.waId, say.TRIAL_USED);
         return;
     }
-    if (Date.now() - lead.created_at.getTime() >= TRIAL_DAYS * 86_400_000) await tellText(lead, say.TRIAL_USED);
+    if (trialEnd(lead.created_at) <= new Date()) await tellText(lead, say.TRIAL_USED);
     else if (lead.campaign_status === 'failed') await tellText(lead, say.FAILED);
     else await steps[lead.step](lead, message, background);
 }

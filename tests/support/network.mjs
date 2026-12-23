@@ -8,8 +8,9 @@ export const world = {};
 export function resetWorld() {
     // pages: address -> html, or { status, body }. search: query -> results. ai: call -> answer (throw for a refusal).
     // picture: call -> PNG, or { status, headers } for a failure. review: call -> what the image reviewer finds.
+    // linkedin: call name (token, member, register, upload, create) -> a Response, or throw for a lost answer. Its calls are kept in linkedinCalls.
     // unsafe: caption -> what the safety check finds, or ''. media: WhatsApp media id -> bytes. send: WhatsApp message -> false when Meta refuses it.
-    Object.assign(world, { pages: {}, search: () => [], ai: () => { throw new Error('No AI answer set'); }, picture: () => { throw new Error('No image set'); }, review: () => 'none', unsafe: () => '', media: {}, send: () => true, sent: [], uploads: [], checked: [], pictures: [], reviews: [], requests: [], searches: [], aiCalls: [] });
+    Object.assign(world, { pages: {}, search: () => [], ai: () => { throw new Error('No AI answer set'); }, picture: () => { throw new Error('No image set'); }, review: () => 'none', unsafe: () => '', media: {}, linkedin: {}, linkedinCalls: [], send: () => true, sent: [], uploads: [], checked: [], pictures: [], reviews: [], requests: [], searches: [], aiCalls: [] });
 }
 resetWorld();
 
@@ -116,8 +117,26 @@ async function reviewReply(body) {
     return answer({ issue, evidence: 'Seen top left' });
 }
 
+/** LinkedIn. Every call is kept, and answered as LinkedIn does unless the test sets another answer. */
+async function linkedinReply(url, { headers = {}, body } = {}) {
+    const name = url.endsWith('/accessToken') ? 'token' : url.endsWith('/userinfo') ? 'member' : url.includes('registerUpload') ? 'register' : url.endsWith('/ugcPosts') ? 'create' : 'upload';
+    const call = { name, url, auth: headers.Authorization, body: name === 'token' ? Object.fromEntries(body) : typeof body === 'string' ? JSON.parse(body) : body };
+    world.linkedinCalls.push(call);
+    const custom = await world.linkedin[name]?.(call);
+    if (custom) return custom;
+    const count = world.linkedinCalls.filter((one) => one.name === name).length;
+    return {
+        token: () => Response.json({ access_token: `token-${count}`, expires_in: 5_184_000, scope: 'email,openid,profile,w_member_social' }),
+        member: () => Response.json({ sub: 'abc', name: 'Asha', email: 'asha@acme.example' }),
+        register: () => Response.json({ value: { asset: `urn:li:digitalmediaAsset:${count}`, uploadMechanism: { 'com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest': { uploadUrl: 'https://api.linkedin.com/mediaUpload/x' } } } }),
+        upload: () => new Response(null, { status: 201 }),
+        create: () => Response.json({ id: `urn:li:share:${count}` }, { status: 201 }),
+    }[name]();
+}
+
 globalThis.fetch = async (input, init) => {
     const url = String(input?.url || input);
+    if (/^https:\/\/(?:www|api)\.linkedin\.com\//.test(url)) return linkedinReply(url, init);
     if (/^https:\/\/(?:graph\.facebook\.com|lookaside\.fbsbx\.com)\//.test(url)) return whatsappReply(url, init);
     const provider = url.includes('merge.dev') ? 'merge' : url.includes('openrouter.ai') ? 'openrouter' : null;
     if (!provider) throw new Error(`Unexpected request in a test: ${url}`);

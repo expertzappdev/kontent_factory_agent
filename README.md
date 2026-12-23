@@ -61,11 +61,19 @@ One setting is ours: Claude Sonnet 5.5, the latest Sonnet that Merge offers, wri
 
 `src/lib/bot/bot.server.js` answers messages, one function per step (`brands.step`), and `messages.js` holds every sentence. A step changes only with a conditional update, so double taps and repeated deliveries do nothing. `src/lib/campaign/run-campaign.server.js` makes the posts in the background and saves every finished part, so a second run continues where the first one stopped.
 
-A crontab on the server must call this every 5 minutes. It retries a failed campaign once and picks up work from a server that was restarted:
+A crontab on the server must call this every 5 minutes. It publishes the posts that are due, retries a failed campaign once and picks up work from a server that was restarted:
 
 ```
 */5 * * * * curl -fsS -X POST -H "Authorization: Bearer <CRON_SECRET>" https://<app>/api/cron/tick
 ```
+
+## The posting page and LinkedIn
+
+[Post now] on WhatsApp, or the word "link", gives a link to `/launch` that works once, for 15 minutes. The Continue button swaps it for a signed cookie that lasts until the trial ends, 7 days after the lead's first message. Every page and route gets its lead from that cookie only (`src/lib/launch/session.server.js`).
+
+`src/lib/launch/schedule.js` holds the rules for posting times. `src/lib/publish/publish.server.js` sends due posts. It marks a post as `publishing` first, and only the run whose save succeeds sends it. When LinkedIn's answer is lost, or the server stops halfway, the post becomes `needs_check` and is never sent again, because it may already be live. Look at the lead's profile and the log then.
+
+To try a real login locally, set `PUBLIC_BASE_URL=http://localhost:3000` and add `http://localhost:3000/api/linkedin/callback` to the LinkedIn app.
 
 ## Links for each way in
 

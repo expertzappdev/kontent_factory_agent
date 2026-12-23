@@ -50,7 +50,7 @@ test('no image: LinkedIn and Facebook go out as text with quality low, Instagram
     await minutesLater(5);
     const before = world.sent.length;
     assert.deepEqual(await resumeCampaigns(), ['ready']);
-    assert.deepEqual(world.sent.slice(before).map((message) => said(message).split('\n')[0]), ['Post 1 of 2: LinkedIn', 'Post 2 of 2: Facebook', say.previewsDone(2)]);
+    assert.deepEqual(world.sent.slice(before).map((message) => said(message).split('\n')[0]), ['Post 1 of 2: LinkedIn', 'Post 2 of 2: Facebook', say.previewsDone(2).text]);
     assert.deepEqual((await posts()).map(({ status, quality }) => [status, quality]), [['draft', 'low'], ['failed', (await posts())[1].quality], ['draft', 'low']]);
 });
 
@@ -79,5 +79,5 @@ test('STOP while the posts are being made: nothing more is sent; after START the
     assert.deepEqual(await resumeCampaigns(), []);
     await send(text('START'));
     assert.deepEqual(await resumeCampaigns(), ['ready']);
-    assert.equal(world.sent.map(said).at(-1), 'Your 3 posts are ready!');
+    assert.equal(world.sent.map(said).at(-1), say.previewsDone(3).text);
 });

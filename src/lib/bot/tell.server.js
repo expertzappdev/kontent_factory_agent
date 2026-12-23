@@ -1,13 +1,20 @@
 import 'server-only';
 import { db } from '@/lib/db';
 
+const CHAT_MS = 24 * 3_600_000;
+
 /**
  * Sends something to a lead unless they said STOP or were blocked in the meantime, which can happen while posts are being
- * made. `send` gets the number. Returns false when nothing was sent.
+ * made. `send` gets the number, and what is needed for news that comes days later: `canChat` is false when the lead's last
+ * message is over 24 hours old and WhatsApp takes only templates. Returns false when nothing was sent.
  */
 export async function tell(brandId, send) {
-    const [[lead]] = await db.query("SELECT wa_id FROM brands WHERE id = ? AND opted_out_at IS NULL AND status = 'active' LIMIT 1", [brandId]);
+    // rate_window_start is set by the lead's messages, at most a minute before the newest one.
+    const [[lead]] = await db.query("SELECT wa_id, display_name, rate_window_start FROM brands WHERE id = ? AND opted_out_at IS NULL AND status = 'active' LIMIT 1", [brandId]);
     if (!lead) return false;
-    await send(lead.wa_id);
+    await send(lead.wa_id, {
+        canChat: Date.now() - (lead.rate_window_start?.getTime() ?? 0) < CHAT_MS,
+        name: lead.display_name?.replace(/\s+/g, ' ').trim() || 'there',
+    });
     return true;
 }

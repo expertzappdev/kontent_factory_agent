@@ -1,0 +1,57 @@
+// Runs against the built app (`next start`). scripts/gate.mjs sets APP_URL, DATABASE_URL, SENT_FILE and STORAGE_DIR, and fakes LinkedIn.
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import test from 'node:test';
+import mysql from 'mysql2/promise';
+
+const { APP_URL } = process.env;
+const go = (path, { cookie, ...options } = {}) => fetch(`${APP_URL}${path}`, { redirect: 'manual', ...options, headers: { origin: APP_URL, ...(cookie && { cookie }), ...options.headers } });
+
+test('the built app: open the link, connect LinkedIn, schedule, and the first post goes out', async () => {
+    const db = await mysql.createConnection({ uri: process.env.DATABASE_URL, timezone: 'Z' });
+    try {
+        const [id, token] = [crypto.randomUUID(), crypto.randomBytes(32).toString('base64url')];
+        const posts = ['LinkedIn', 'LinkedIn', 'Instagram'].map((platform, index) => ({ idx: index + 1, platform, status: 'draft', caption: `Opening line ${index + 1}\n\n<b>Body</b> of post ${index + 1}`, image_path: `${id}/post.png`, preview_path: `${id}/preview.jpg` }));
+        fs.mkdirSync(`${process.env.STORAGE_DIR}/${id}`, { recursive: true });
+        for (const name of ['post.png', 'preview.jpg']) fs.writeFileSync(`${process.env.STORAGE_DIR}/${id}/${name}`, name);
+        await db.query("INSERT INTO brands (id, wa_id, name, step, created_at, rate_window_start, launch_token_hash, launch_token_expires_at) VALUES (?, '447700900777', 'Acme', 'preview_sent', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), ?, UTC_TIMESTAMP(6) + INTERVAL 15 MINUTE)", [id, crypto.createHash('sha256').update(token).digest('hex')]);
+        await db.query("INSERT INTO campaigns (id, brand_id, status, platform_mix_json, posts_json) VALUES (?, ?, 'ready', ?, ?)", [crypto.randomUUID(), id, JSON.stringify([{ platform: 'LinkedIn', count: 2 }, { platform: 'Instagram', count: 1 }]), JSON.stringify(posts)]);
+
+        assert.match(await (await go('/launch')).text(), /Get a new link/);
+        // Opening the link, even twice, does not use it up.
+        for (let visit = 0; visit < 2; visit += 1) {
+            const page = await go(`/launch?t=${token}`);
+            assert.deepEqual([page.status, page.headers.get('referrer-policy'), page.headers.get('x-frame-options')], [200, 'same-origin', 'DENY']);
+            assert.match(await page.text(), /Continue/);
+        }
+        const claimed = await go('/api/launch/claim', { method: 'POST', body: new URLSearchParams({ t: token }) });
+        assert.deepEqual([claimed.status, claimed.headers.get('location')], [303, `${APP_URL}/launch`]);
+        const cookie = claimed.headers.get('set-cookie').split(';')[0];
+        const html = await (await go('/launch', { cookie })).text();
+        for (const part of ['Posts for Acme', 'Opening line 1', '&lt;b&gt;Body&lt;/b&gt; of post 3', 'Connect LinkedIn', 'Not available yet']) assert.ok(html.includes(part), part);
+
+        const preview = await go('/api/launch/preview/1', { cookie });
+        assert.deepEqual([preview.headers.get('content-type'), await preview.text()], ['image/jpeg', 'preview.jpg']);
+        assert.equal((await go('/api/launch/preview/1')).status, 403);
+
+        const login = new URL((await go('/api/linkedin/connect', { cookie })).headers.get('location'));
+        const back = await go(`/api/linkedin/callback?${new URLSearchParams({ code: 'x', state: login.searchParams.get('state') })}`, { cookie });
+        assert.equal(back.headers.get('location'), `${APP_URL}/launch?notice=linkedin_connected`);
+
+        const save = (body, options) => go('/api/launch/schedule', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, ...options });
+        const body = { posts: [{ idx: 1, at: null }, { idx: 2, at: new Date(Date.now() + 86_400_000).toISOString() }] };
+        assert.equal((await save(body)).status, 403);
+        assert.deepEqual(await (await save(body, { cookie })).json(), { ok: true });
+
+        const sent = () => fs.readFileSync(process.env.SENT_FILE, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+        const news = () => sent().filter(({ to }) => to === '447700900777');
+        for (let attempt = 0; attempt < 50 && !news().length; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+        assert.match(news()[0].text.body, /live: https:\/\/www\.linkedin\.com\/feed\/update\/urn:li:share:e2e/);
+        const published = sent().filter(({ author }) => author === 'urn:li:person:e2e');
+        assert.deepEqual(published.map(({ specificContent }) => specificContent['com.linkedin.ugc.ShareContent'].media[0].media), ['urn:li:digitalmediaAsset:e2e']);
+        assert.match(await (await go('/launch', { cookie })).text(), /Opening line 1/);
+    } finally {
+        await db.end();
+    }
+});

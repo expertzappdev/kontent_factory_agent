@@ -34,7 +34,7 @@ test('one post fails: the lead hears it takes longer, the cron finishes it, and 
     world.pictures = [];
     assert.deepEqual(await resumeCampaigns(), ['ready']);
     assert.deepEqual([asked('hooks'), asked('post'), world.pictures.length], [0, 1, 1]);
-    assert.equal(world.sent.map(said).at(-1), 'Your 3 posts are ready!');
+    assert.equal(world.sent.map(said).at(-1), say.previewsDone(3).text);
     assert.deepEqual(await resumeCampaigns(), []);
 });
 
@@ -45,7 +45,7 @@ test('still broken on the second attempt: the good posts go out, and with none t
     await minutesLater(5);
     const before = world.sent.length;
     assert.deepEqual(await resumeCampaigns(), ['ready']);
-    assert.deepEqual(world.sent.slice(before).map((message) => said(message).split('\n')[0]), ['[image] Post 1 of 2: LinkedIn', '[image] Post 2 of 2: Instagram', say.previewsDone(2)]);
+    assert.deepEqual(world.sent.slice(before).map((message) => said(message).split('\n')[0]), ['[image] Post 1 of 2: LinkedIn', '[image] Post 2 of 2: Instagram', say.previewsDone(2).text]);
     assert.deepEqual((await posts()).map(({ status }) => status), ['draft', 'draft', 'failed']);
 
     await pool.query('DELETE FROM brands');

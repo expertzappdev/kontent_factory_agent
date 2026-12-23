@@ -1,9 +1,17 @@
-// Loaded into the built app by scripts/gate.mjs. No request leaves the computer: WhatsApp messages are written to a file,
-// anything else fails.
+// Loaded into the built app by scripts/gate.mjs. No request leaves the computer: WhatsApp messages and LinkedIn posts are
+// written to a file, a LinkedIn login works, anything else fails.
 import fs from 'node:fs';
 
 globalThis.fetch = async (input, init) => {
     const url = String(input?.url || input);
+    if (url === 'https://www.linkedin.com/oauth/v2/accessToken') return Response.json({ access_token: 'token', expires_in: 5000 });
+    if (url === 'https://api.linkedin.com/v2/userinfo') return Response.json({ sub: 'e2e', email: 'lead@e2e.example' });
+    if (url.startsWith('https://api.linkedin.com/v2/assets?')) return Response.json({ value: { asset: 'urn:li:digitalmediaAsset:e2e', uploadMechanism: { 'com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest': { uploadUrl: 'https://api.linkedin.com/mediaUpload/e2e' } } } });
+    if (url === 'https://api.linkedin.com/mediaUpload/e2e') return new Response(null, { status: 201 });
+    if (url === 'https://api.linkedin.com/v2/ugcPosts') {
+        fs.appendFileSync(process.env.SENT_FILE, `${init.body}\n`);
+        return Response.json({ id: 'urn:li:share:e2e' });
+    }
     if (!/^https:\/\/graph\.facebook\.com\/v[\d.]+\/\d+\/messages$/.test(url)) throw new Error(`Blocked in the gate: ${url}`);
     fs.appendFileSync(process.env.SENT_FILE, `${init.body}\n`);
     return Response.json({ messages: [{ id: 'out' }] });

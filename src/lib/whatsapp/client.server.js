@@ -126,6 +126,19 @@ export function sendList(to, bodyText, button, rows) {
     });
 }
 
+/** One button that opens a web page (title max 20 chars). */
+export function sendLink(to, bodyText, title, url) {
+    return postMessage({
+        to,
+        type: 'interactive',
+        interactive: {
+            type: 'cta_url',
+            body: { text: String(bodyText).slice(0, 1024) },
+            action: { name: 'cta_url', parameters: { display_text: String(title).slice(0, 20), url } },
+        },
+    });
+}
+
 export function sendTemplate(to, name, languageCode, components = []) {
     return postMessage({ to, type: 'template', template: { name, language: { code: languageCode }, components } });
 }

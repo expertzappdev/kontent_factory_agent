@@ -12,7 +12,7 @@ import { readHomepage } from '@/core/lib/brand/scrape.server';
 import { db } from '@/lib/db';
 import { createLogger } from '@/lib/logger';
 import { readSavedFile, saveFile } from '@/lib/storage.server';
-import { sendImage, sendText, uploadMedia } from '@/lib/whatsapp/client.server';
+import { sendButtons, sendImage, sendText, uploadMedia } from '@/lib/whatsapp/client.server';
 
 const logger = createLogger({ area: 'run-campaign' });
 /** A run renews its lease every minute. One that is this old belonged to a server that stopped. */
@@ -199,13 +199,14 @@ async function sendPreviews(job, posts) {
         [job.id, job.token],
     ));
     if (!affectedRows) throw new LeaseLost();
-    await tellQuietly(job, previewsDone(ready.length));
+    const { text, buttons } = previewsDone(ready.length);
+    await tellQuietly(job, (waId) => sendButtons(waId, text, buttons));
 }
 
 /** For a message that must not turn finished or failed work into something else when WhatsApp is down. */
-async function tellQuietly(job, text) {
+async function tellQuietly(job, send) {
     try {
-        await tell(job.brand_id, (waId) => sendText(waId, text));
+        await tell(job.brand_id, send);
     } catch (error) {
         logger.warn('Message not sent', { brandId: job.brand_id, error: error.message });
     }
@@ -222,8 +223,8 @@ async function recordFailure(job, error) {
         [Math.min(attempts, MAX_ATTEMPTS), final, error.message.slice(0, 255), job.id, job.token],
     ));
     if (!affectedRows) return 'lease_lost';
-    if (final) await tellQuietly(job, FAILED);
-    else if (job.platform_mix_json) await tellQuietly(job, TAKING_LONGER);
+    if (final) await tellQuietly(job, (waId) => sendText(waId, FAILED));
+    else if (job.platform_mix_json) await tellQuietly(job, (waId) => sendText(waId, TAKING_LONGER));
     return final ? 'failed' : 'retry_later';
 }
 

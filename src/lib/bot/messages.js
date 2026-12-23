@@ -50,5 +50,16 @@ export function previewText({ platform, caption }, place, total) {
     const start = lines.length > 300 ? `${lines.slice(0, 300).replace(/\s+\S*$/u, '')}` : lines;
     return `Post ${place} of ${total}: ${platform}\n\n${start}…`;
 }
-export const previewsDone = (count) => (count === 3 ? 'Your 3 posts are ready!' : `Your posts are ready! We could finish ${count} of 3 this time.`);
-export const PREVIEWS_SENT = 'Your posts are ready. Please see the previews above.';
+const POST_NOW = [{ id: 'post:now', title: 'Post now' }];
+export const previewsDone = (count) => ({
+    text: `${count === 3 ? 'Your 3 posts are ready!' : `Your posts are ready! We could finish ${count} of 3 this time.`} Tap Post now to put them on your own page.`,
+    buttons: POST_NOW,
+});
+export const PREVIEWS_SENT = { text: 'Your posts are ready. Tap Post now to put them on your own page.', buttons: POST_NOW };
+export const POSTS_PLANNED = { text: 'To see your posts or change their times, tap the button.', buttons: [{ id: 'post:now', title: 'Open my posts' }] };
+export const LAUNCH_LINK = { text: 'Open this page to connect your account and choose the times. The link works once, for 15 minutes. For a new one, send "link".', button: 'Open my posts' };
+
+export const postLive = (platform, url, done) => `Your ${platform} post is live: ${url}${done ? `\n\nThat was the last one. You can create more posts at ${HOME}` : ''}`;
+export const postFailed = (platform) => `Sorry, ${platform} did not accept your post, so it was not published.`;
+export const postUnsure = (platform) => `We couldn't confirm that your ${platform} post went live. Please look at your profile. We won't send it again, so it can't appear twice.`;
+export const reconnect = (platform) => `Your ${platform} login has ended, so your post is waiting. Send "link" to connect again.`;
