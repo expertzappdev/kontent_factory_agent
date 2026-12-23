@@ -34,14 +34,23 @@ export const ASK_ACTION = {
 };
 export const ANSWER_REFUSED = "Sorry, we can't create posts for that. Please send a different answer.";
 
-export const ASK_TEMPLATE = {
-    text: 'Thanks, that helps! Now send a template or reference image, and your posts will follow its style.\n\nNo image? Tap Skip.',
-    buttons: [{ id: 'template:skip', title: 'Skip' }],
-};
-export const BAD_TEMPLATE = {
-    text: "We couldn't use that file. Please send a JPG, PNG or WebP photo up to 5 MB, or tap Skip.",
-    buttons: ASK_TEMPLATE.buttons,
-};
+const SKIP_IMAGES = [{ id: 'template:skip', title: 'Skip' }];
+const IMAGES_DONE = [{ id: 'template:done', title: 'Done' }];
+const PLACES = ['1st', '2nd', '3rd'];
+/** `platforms` says which platform each image is for, in order. */
+export const askTemplates = (platforms) => ({
+    text: `Thanks, that helps! Now send up to ${platforms.length} reference images, one by one. Each post follows the style of its own image:\n\n${platforms.map((platform, index) => `*${PLACES[index]} image:* ${platform}`).join('\n')}\n\nJust one image? Then all posts follow it. No image? Tap Skip.`,
+    buttons: SKIP_IMAGES,
+});
+/** `count` images are here, and there is room for more. */
+export const nextTemplate = (count, platforms) => ({
+    text: `Got it, ${count} of ${platforms.length} images.\n\nNow send the *${PLACES[count]} image* for ${platforms[count]}, or tap Done to go on.`,
+    buttons: IMAGES_DONE,
+});
+export const badTemplate = (count) => ({
+    text: `We couldn't use that file. Please send a JPG, PNG or WebP photo up to 5 MB, or tap ${count ? 'Done' : 'Skip'}.`,
+    buttons: count ? IMAGES_DONE : SKIP_IMAGES,
+});
 
 const instagramNote = (platforms) => (platforms.includes('Instagram') ? '\n\nInstagram needs a Business or Creator account linked to a Facebook Page.' : '');
 export const askPlatforms = (mix, platforms) => ({

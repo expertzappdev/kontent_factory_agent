@@ -25,8 +25,8 @@ const logoFile = path.join(root, 'logo.png');
 const started = Date.now();
 const saveUsage = trackUsage('images');
 limitImages(Number(limit));
-const images = await makeImages(chosen.map(({ post }) => post), { brand: read('brand.json').brand, campaign, strategy }, {
-    template: templateFile ? await prepareTemplate(fs.readFileSync(templateFile)) : null,
+const template = templateFile ? await prepareTemplate(fs.readFileSync(templateFile)) : null;
+const images = await makeImages(chosen.map(({ post }) => ({ ...post, template })), { brand: read('brand.json').brand, campaign, strategy }, {
     logo: fs.existsSync(logoFile) ? fs.readFileSync(logoFile) : null,
 });
 for (const [place, { image, aspectRatio, quality, headline, error }] of images.entries()) {

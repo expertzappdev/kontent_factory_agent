@@ -87,11 +87,11 @@ async function makeImage(prompt, assets) {
 }
 
 /**
- * The images for the posts from writePosts, side by side and in the same order. `template` comes from prepareTemplate and
- * `logo` from the brand; both can be null. A post whose image fails gets `image: null` and the error, so the other
+ * The images for the posts from writePosts, side by side and in the same order. A post's `template` comes from
+ * prepareTemplate and `logo` from the brand; both can be missing. A post whose image fails gets `image: null` and the error, so the other
  * images are not lost. `imageRequired` says whether that post can go out without one.
  */
-export async function makeImages(posts, plan, { template = null, logo = null } = {}) {
+export async function makeImages(posts, plan, { logo = null } = {}) {
     const model = resolveImageModel();
     // The others ignore the lead's template or cannot write a headline, such as the FLUX model KontentGro uses in development.
     if (!supportsImageReference(model)) throw new Error(`IMAGE_DEFAULT_MODEL ${model} cannot use a template image`);
@@ -99,7 +99,7 @@ export async function makeImages(posts, plan, { template = null, logo = null } =
     // KontentGro keeps the strategy on the campaign row.
     const campaign = { ...plan.campaign, strategy_brief: plan.strategy };
     const headlines = await chooseHeadlines(posts, { brand, campaign });
-    return Promise.all(posts.map(async ({ platform, hook, caption, imageText }, index) => {
+    return Promise.all(posts.map(async ({ platform, hook, caption, imageText, template = null }, index) => {
         const aspectRatio = pickImageSize(platform, imageText?.aspectRatio);
         const base = { headline: headlines[index] || null, aspectRatio, imageRequired: platform === 'Instagram' };
         try {

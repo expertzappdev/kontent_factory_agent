@@ -33,7 +33,7 @@ const redPixels = async (image) => {
 beforeEach(() => { resetWorld(); world.picture = goodPicture; });
 
 test('every platform gets its own size, the template, its headline and the real logo', async () => {
-    const images = await makeImages([post('LinkedIn', '16:9'), post('Instagram', '4:5'), post('Facebook', '4:5')], plan, { template, logo });
+    const images = await makeImages([post('LinkedIn', '16:9'), post('Instagram', '4:5'), post('Facebook', '4:5')].map((entry) => ({ ...entry, template })), plan, { logo });
     assert.deepEqual(await Promise.all(images.map(({ image }) => sizeOf(image))), ['1792x1008', '1080x1350', '1024x1024']);
     assert.deepEqual(images.map(({ aspectRatio, quality, imageRequired }) => [aspectRatio, quality, imageRequired]), [['16:9', 'ok', false], ['4:5', 'ok', true], ['1:1', 'ok', false]]);
     assert.equal(world.pictures.length, 3);

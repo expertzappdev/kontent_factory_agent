@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import sharp from 'sharp';
 import { preview } from '@/lib/bot/messages';
 import { findWebsite, isBlockedHost, websiteKey } from '@/lib/bot/website';
-import { enabledPlatforms, mixOptions, singleOptions } from '@/lib/campaign/platforms';
+import { enabledPlatforms, matchImages, mixOptions, singleOptions } from '@/lib/campaign/platforms';
 import { makePreview } from '@/lib/campaign/preview.server';
 
 test('finding a website in a message', () => {
@@ -73,4 +73,14 @@ test('a post comes with its full text: above the buttons when it fits there, oth
         assert.equal([...before, ...(before.length ? [] : [body])].join(' '), `Post 2 of 3: LinkedIn\n\n${text}`, 'nothing is lost');
     }
     assert.ok(preview(post, 'x'.repeat(9000), 1, 1).before.every((part) => part.length <= 4096), 'also without a single space');
+});
+
+test('which reference image each post gets', () => {
+    const match = (platforms, images) => matchImages(platforms.map((platform) => ({ platform })), images, ['LinkedIn', 'Instagram', 'Facebook']).map((image) => image || '-').join('');
+    const all = ['LinkedIn', 'Instagram', 'Facebook'];
+    assert.deepEqual([[], ['a'], ['a', 'b'], ['a', 'b', 'c']].map((images) => match(all, images)), ['---', 'aaa', 'aba', 'abc']);
+    assert.equal(match(['LinkedIn', 'LinkedIn', 'Facebook'], ['a', 'b', 'c']), 'abc');
+    assert.equal(match(['Instagram', 'Instagram', 'Instagram'], ['a', 'b', 'c']), 'bac');
+    assert.equal(match(['Facebook'], ['a', 'b', 'c']), 'c');
+    assert.equal(match(['Facebook'], ['a', 'b']), 'a');
 });

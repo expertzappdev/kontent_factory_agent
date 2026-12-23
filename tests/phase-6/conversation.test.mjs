@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { ASK_GOAL, ASK_TEMPLATE, PAGE, answerAll, answers, asked, deliver, id, image, lead, pool, said, say, send, settle, tap, text, toPlatforms } from '../support/bot.mjs';
+import { ASK_GOAL, ASK_TEMPLATE, PAGE, answerAll, PLATFORMS, answers, asked, deliver, id, image, lead, pool, said, say, send, settle, tap, text, toPlatforms } from '../support/bot.mjs';
 import { world } from '../support/network.mjs';
 import { LEAD } from '../support/whatsapp.mjs';
 
@@ -12,7 +12,8 @@ test('the whole conversation, from hello to 3 marked previews', async () => {
     assert.deepEqual(await send(...answerAll()), [say.ASK_OFFER.text, say.ASK_ACTION.text, ASK_TEMPLATE]);
     assert.equal(asked('strategy'), 1, 'the campaign is prepared while the lead looks for a template');
     assert.equal(asked('hooks'), 0);
-    const [question] = await send(image());
+    assert.deepEqual(await send(image()), [say.nextTemplate(1, PLATFORMS).text]);
+    const [question] = await send(tap('template:done'));
     assert.match(question, /1 LinkedIn, 1 Instagram, 1 Facebook\. Is that OK\?[\s\S]*Business or Creator/);
     await send(tap('mix:change'));
     const list = world.sent.at(-1).interactive.action;
@@ -91,19 +92,88 @@ test('a wrong link can be corrected instead of answering the question', async ()
     assert.equal((await lead()).website_domain, 'acme.example');
 });
 
-test('template: skip in words, a bad file, and an album counts as one answer', async () => {
-    await send(text('hi'), text('acme.example'), ...answerAll());
-    assert.deepEqual(await send(text('what?'), image('99'), { id: id(), from: LEAD, type: 'document' }), [ASK_TEMPLATE, say.BAD_TEMPLATE.text, say.BAD_TEMPLATE.text]);
-    const before = world.sent.length;
-    await deliver(image('11'), image('12'), image('11'));
-    await settle();
-    assert.equal(world.sent.length - before, 1);
-    assert.equal((await lead()).step, 'awaiting_platforms');
-    assert.deepEqual(await send(image('12'), tap('template:skip')), []);
+const COLORS = { 11: [0, 170, 85], 12: [170, 0, 85], 13: [0, 85, 170] };
+/** The media id of the reference image behind each post's picture: { LinkedIn: '11', … }. */
+const referencesUsed = async () => Object.fromEntries(await Promise.all(world.pictures.map(async ({ prompt, template }) => {
+    const color = [...await sharp(template).removeAlpha().raw().toBuffer()].slice(0, 3);
+    return [/(LinkedIn|Instagram|Facebook) post image/.exec(prompt)[1], Object.keys(COLORS).find((key) => String(COLORS[key]) === String(color))];
+})));
+const toImages = () => send(text('hi'), text('acme.example'), ...answerAll());
+
+test('the question for reference images names the platform of each one, and fits WhatsApp', () => {
+    assert.match(ASK_TEMPLATE, /\*1st image:\* LinkedIn\n\*2nd image:\* Instagram\n\*3rd image:\* Facebook/);
+    assert.match(say.nextTemplate(1, PLATFORMS).text, /1 of 3[\s\S]*2nd image\* for Instagram/);
+    for (const { text: body, buttons } of [say.askTemplates(PLATFORMS), say.nextTemplate(2, PLATFORMS), say.badTemplate(0), say.badTemplate(1)]) assert.ok(body.length <= 1024 && buttons.length === 1);
+});
+
+test('reference images: skip in words, a bad file, and what the lead writes in between', async () => {
+    await toImages();
+    assert.deepEqual(await send(text('what?'), text('ok'), image('99'), { id: id(), from: LEAD, type: 'document' }), [ASK_TEMPLATE, ASK_TEMPLATE, say.badTemplate(0).text, say.badTemplate(0).text]);
+    assert.deepEqual(await send(image('11'), text('what?'), image('99')), [say.nextTemplate(1, PLATFORMS).text, say.nextTemplate(1, PLATFORMS).text, say.badTemplate(1).text]);
+    assert.match((await send(text('Done')))[0], /Is that OK\?/);
+    assert.deepEqual(await send(image('12'), tap('template:done'), tap('template:skip')), []);
+    assert.equal((await lead()).template_image_path.split(',').length, 1);
 
     await send(text('hi', '1000001'), text('other.example', '1000001'), text('We sell handmade shoes online', '1000001'), ...answerAll('1000001'));
     assert.match((await send(text('Skip.', '1000001')))[0], /Is that OK\?/);
     assert.equal((await lead('1000001')).template_image_path, null);
+});
+
+test('3 reference images, one by one: each post follows the image for its platform', async () => {
+    await toImages();
+    assert.deepEqual(await send(image('11'), image('12')), [say.nextTemplate(1, PLATFORMS).text, say.nextTemplate(2, PLATFORMS).text]);
+    assert.match((await send(image('13')))[0], /Is that OK\?/);
+    await send(tap('mix:ok'));
+    assert.deepEqual(await referencesUsed(), { LinkedIn: '11', Instagram: '12', Facebook: '13' });
+});
+
+test('an album: one answer, the order in which they were sent, never more than 3, and no image twice', async () => {
+    await toImages();
+    const album = ['13', '12', '11'].map((mediaId) => image(mediaId, LEAD, `179794000${mediaId.at(-1)}`)); // The last one arrives first.
+    const before = world.sent.length;
+    await deliver(...album.slice(0, 2));
+    await settle();
+    assert.deepEqual(world.sent.slice(before).map(said), [say.nextTemplate(2, PLATFORMS).text]);
+    assert.deepEqual(await send({ ...album[0], id: id() }), [], 'the same picture delivered again');
+    assert.match((await send(album[2]))[0], /Is that OK\?/);
+    assert.deepEqual(await send(image('14')), []);
+    await send(tap('mix:ok'));
+    assert.deepEqual(await referencesUsed(), { LinkedIn: '11', Instagram: '12', Facebook: '13' });
+});
+
+test('4 images at the same moment: 3 are kept, and the platforms are asked once', async () => {
+    await toImages();
+    const before = world.sent.length;
+    await deliver(image('11'), image('12'), image('13'), image('14'));
+    await settle();
+    assert.equal((await lead()).template_image_path.split(',').length, 3);
+    assert.equal(world.sent.length - before, 1);
+    assert.match(said(world.sent.at(-1)), /Is that OK\?/);
+});
+
+test('Done while an image is still on its way: the image still counts', async () => {
+    await toImages();
+    await send(image('11'));
+    const download = world.media[12];
+    let arrive;
+    let late;
+    // Resolves when the bot starts the download, which then waits for `arrive`.
+    await new Promise((started) => {
+        world.media[12] = { then: (resolve) => { arrive = () => resolve(download); started(); } };
+        late = deliver(image('12'));
+    });
+    await deliver(tap('template:done'));
+    arrive();
+    await late;
+    await settle();
+    await send(tap('mix:ok'));
+    assert.deepEqual(await referencesUsed(), { LinkedIn: '11', Instagram: '12', Facebook: '11' });
+});
+
+test('one post on Instagram uses the image that was sent for Instagram', async () => {
+    await toImages();
+    await send(image('11'), image('12'), tap('template:done'), tap('mix:one'), tap('mix:l0i1f0'));
+    assert.deepEqual(await referencesUsed(), { Instagram: '12' });
 });
 
 test('platforms: words and made-up choices get the list; a double tap starts one run', async () => {

@@ -79,7 +79,7 @@ const refusal = (error) => Response.json({ error: { message: error.message, type
 
 /** WhatsApp: sends are kept in world.sent, uploads in world.uploads. */
 async function whatsappReply(url, { method = 'GET', body } = {}) {
-    if (url.startsWith('https://lookaside.')) return new Response(world.media[url.split('/').at(-1)]);
+    if (url.startsWith('https://lookaside.')) return new Response(await world.media[url.split('/').at(-1)]);
     if (url.endsWith('/messages')) {
         const message = JSON.parse(body);
         const answer = world.send(message);

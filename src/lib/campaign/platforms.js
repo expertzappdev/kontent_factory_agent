@@ -33,6 +33,22 @@ function option(...picks) {
     return { id, title: mixText(mix), mix };
 }
 
+/** Which platform each of the lead's reference images is for, in the order the bot asks for them. */
+export const imagePlatforms = (platforms = enabledPlatforms()) => mixOptions(platforms)[0].mix.flatMap(({ platform, count }) => Array(count).fill(platform));
+
+/**
+ * The reference image for each post, or null when there is none. A post gets the image that was sent for its platform. The
+ * lead may then have chosen other platforms, or sent fewer images: a post without one gets an image nobody uses, else the first.
+ */
+export function matchImages(posts, images, meantFor = imagePlatforms()) {
+    const free = images.map((image, index) => ({ image, platform: meantFor[index] }));
+    const own = posts.map(({ platform }) => {
+        const place = free.findIndex((entry) => entry.platform === platform);
+        return place < 0 ? null : free.splice(place, 1)[0].image;
+    });
+    return own.map((image) => image ?? free.shift()?.image ?? images[0] ?? null);
+}
+
 /** Only one post, on one of these platforms. It has its own question, because the list below is full. */
 export const singleOptions = (platforms = enabledPlatforms()) => platforms.map((platform) => ({ ...option(platform), title: platform }));
 

@@ -51,7 +51,7 @@ beforeEach(async () => {
     world.pages = { [SITE]: PAGE };
     world.ai = answers();
     world.picture = async ({ size }) => { const [width, height] = size.split('x').map(Number); return sharp({ create: { width, height, channels: 3, background: '#eeeeee' } }).png().toBuffer(); };
-    world.media = { 11: await photo('#00aa55'), 12: await photo('#aa0055'), 99: Buffer.from('not an image') };
+    world.media = { 11: await photo('#00aa55'), 12: await photo('#aa0055'), 13: await photo('#0055aa'), 14: await photo('#555555'), 99: Buffer.from('not an image') };
     await pool.query('DELETE FROM brands');
 });
 
@@ -59,7 +59,7 @@ let count = 0;
 export const id = () => `m${count += 1}`;
 export const text = (body, from = LEAD, extra) => textMessage(id(), body, from, extra);
 export const tap = (buttonId, from = LEAD) => ({ id: id(), from, type: 'interactive', interactive: { button_reply: { id: buttonId, title: 'x' } } });
-export const image = (mediaId = '11', from = LEAD) => ({ id: id(), from, type: 'image', image: { id: mediaId, mime_type: 'image/png' } });
+export const image = (mediaId = '11', from = LEAD, timestamp = '1797940000') => ({ id: id(), from, timestamp, type: 'image', image: { id: mediaId, mime_type: 'image/png' } });
 
 let work = [];
 export const background = (run) => { work.push(run()); };
@@ -83,7 +83,8 @@ export const minutesLater = (minutes) => pool.query('UPDATE campaigns SET update
 /** The lead taps an answer to each of the 3 questions. */
 export const answerAll = (from) => [tap('goal:sales', from), tap('offer:skip', from), tap('action:visit', from)];
 export const toPlatforms = () => send(text('hi'), text('acme.example'), ...answerAll(), tap('template:skip'));
-export const { text: ASK_TEMPLATE } = say.ASK_TEMPLATE;
+export const PLATFORMS = ['LinkedIn', 'Instagram', 'Facebook'];
+export const { text: ASK_TEMPLATE } = say.askTemplates(PLATFORMS);
 export const { text: ASK_GOAL } = say.ASK_GOAL;
 export const MIX = [{ platform: 'LinkedIn', count: 1 }, { platform: 'Instagram', count: 1 }, { platform: 'Facebook', count: 1 }];
 export const CREATING = say.creating(MIX);

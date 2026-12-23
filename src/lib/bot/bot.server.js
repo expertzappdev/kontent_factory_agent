@@ -1,5 +1,6 @@
 import 'server-only';
 import crypto from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
 import { after } from 'next/server';
 import { UnsafeUrlError } from '@/core/lib/utils/safe-fetch.server';
 import { readHomepage } from '@/core/lib/brand/scrape.server';
@@ -8,9 +9,9 @@ import { answerReady } from '@/lib/bot/posting.server';
 import { tell } from '@/lib/bot/tell.server';
 import { findWebsite, hostOf, isBlockedHost, websiteKey } from '@/lib/bot/website';
 import { checkCategory } from '@/lib/brand/category-check.server';
-import { enabledPlatforms, mixOptions, singleOptions } from '@/lib/campaign/platforms';
+import { enabledPlatforms, imagePlatforms, mixOptions, singleOptions, TOTAL_POSTS } from '@/lib/campaign/platforms';
 import { runCampaign } from '@/lib/campaign/run-campaign.server';
-import { prepareTemplate } from '@/lib/campaign/template-image.server';
+import { prepareTemplate, templateList } from '@/lib/campaign/template-image.server';
 import { db } from '@/lib/db';
 import { createLogger } from '@/lib/logger';
 import { saveFile } from '@/lib/storage.server';
@@ -19,6 +20,8 @@ import { downloadMedia, sendButtons, sendList, sendText } from '@/lib/whatsapp/c
 
 const logger = createLogger({ area: 'bot' });
 const MIN_DESCRIPTION = 10;
+const ALBUM_PAUSE_MS = 1500; // Pictures of one album arrive as messages of their own, and get one answer.
+const DONE = /^\s*(?:done|next|ok|okay|continue|go on|that's all)[.!]?\s*$/i;
 const SKIP = /^\s*(?:skip|no|none|no image|you decide|not sure)[.!]?\s*$/i;
 
 const tellText = (lead, text) => tell(lead.id, (waId) => sendText(waId, text));
@@ -128,7 +131,7 @@ async function saveAnswer(lead, { key, next }, answer, background) {
     );
     if (!affectedRows) return;
     if (!QUESTIONS[next]) background(() => runCampaign(lead.id));
-    await tellButtons(lead, QUESTIONS[next]?.ask ?? say.ASK_TEMPLATE);
+    await tellButtons(lead, QUESTIONS[next]?.ask ?? say.askTemplates(imagePlatforms()));
 }
 
 async function answerQuestion(lead, message, background) {
@@ -154,26 +157,54 @@ async function answerQuestion(lead, message, background) {
 }
 
 /** The template question is answered. With one platform there is nothing left to choose. */
-async function askPlatforms(lead, fields, background) {
-    if (!await move(lead, ['awaiting_template'], 'awaiting_platforms', fields)) return;
+async function askPlatforms(lead, background) {
+    if (!await move(lead, ['awaiting_template'], 'awaiting_platforms')) return;
     const platforms = enabledPlatforms();
     const [best] = mixOptions(platforms);
     if (platforms.length === 1) await chooseMix(lead, best.mix, background);
     else await tellButtons(lead, say.askPlatforms(best.mix, platforms));
 }
 
+const savedTemplates = async (lead) => {
+    const [[row]] = await db.query('SELECT step, template_image_path FROM brands WHERE id = ?', [lead.id]);
+    return { step: row?.step, saved: row?.template_image_path || '' };
+};
+
+/** Tells the lead which image comes next, or shows what was wrong with the last one. */
+async function askNextTemplate(lead, question) {
+    const { step, saved } = await savedTemplates(lead);
+    if (step === 'awaiting_template') await tellButtons(lead, question(templateList(saved).length, imagePlatforms()));
+}
+
 async function takeTemplate(lead, message, background) {
+    const name = `template-${String(message.timestamp || 0).padStart(10, '0')}-${Date.now()}-${message.mediaId}.png`;
     let template;
     try {
         const { buffer } = await downloadMedia(message.mediaId);
         template = await prepareTemplate(buffer);
     } catch (error) {
         logger.warn('Template not usable', { brandId: lead.id, error: error.message });
-        await tellButtons(lead, say.BAD_TEMPLATE);
+        await askNextTemplate(lead, say.badTemplate);
         return;
     }
-    // Named after the message's picture, so a second picture of an album cannot replace the chosen one.
-    await askPlatforms(lead, { template_image_path: await saveFile(lead.id, `template-${message.mediaId}.png`, template) }, background);
+    const path = await saveFile(lead.id, name, template);
+    // Also when the lead tapped Done while this one was still downloading. The same message can come twice.
+    const [{ affectedRows }] = await db.query(
+        `UPDATE brands SET template_image_path = CONCAT_WS(',', template_image_path, ?), updated_at = UTC_TIMESTAMP(6)
+         WHERE id = ? AND step IN ('awaiting_template', 'awaiting_platforms') AND INSTR(IFNULL(template_image_path, ''), ?) = 0
+           AND (template_image_path IS NULL OR LENGTH(template_image_path) - LENGTH(REPLACE(template_image_path, ',', '')) < ?)`,
+        [path, lead.id, `-${message.mediaId}.png`, TOTAL_POSTS - 1],
+    );
+    if (!affectedRows) return;
+    if (templateList((await savedTemplates(lead)).saved).length >= TOTAL_POSTS) {
+        await askPlatforms(lead, background);
+        return;
+    }
+    inBackground(lead, background, async () => {
+        await wait(ALBUM_PAUSE_MS);
+        // Another picture came after this one, and answers for both.
+        if ((await savedTemplates(lead)).saved.endsWith(path)) await askNextTemplate(lead, say.nextTemplate);
+    });
 }
 
 /** Saves the choice and the step in one statement, so the first tap counts and the posts can start only once. */
@@ -190,7 +221,7 @@ async function chooseMix(lead, mix, background) {
 }
 
 async function answerPlatforms(lead, message, background) {
-    // More pictures of an album. The first one became the template.
+    // More pictures than we asked for, or one that came after Done.
     if (message.type === 'image') return;
     const platforms = enabledPlatforms();
     const options = mixOptions(platforms);
@@ -229,8 +260,11 @@ const steps = {
     awaiting_action: answerQuestion,
     async awaiting_template(lead, message, background) {
         if (message.type === 'image') await takeTemplate(lead, message, background);
-        else if (message.buttonId === 'template:skip' || (message.type === 'text' && SKIP.test(message.text))) await askPlatforms(lead, {}, background);
-        else await tellButtons(lead, message.type === 'text' ? say.ASK_TEMPLATE : say.BAD_TEMPLATE);
+        else if (message.buttonId) await askPlatforms(lead, background);
+        else if (message.type !== 'text') await askNextTemplate(lead, say.badTemplate);
+        // An "ok" before the first image only means that they are looking for one.
+        else if (SKIP.test(message.text) || (DONE.test(message.text) && (await savedTemplates(lead)).saved)) await askPlatforms(lead, background);
+        else await askNextTemplate(lead, (count, platforms) => (count ? say.nextTemplate(count, platforms) : say.askTemplates(platforms)));
     },
     awaiting_platforms: answerPlatforms,
     generating: (lead, message) => (message.type === 'image' ? undefined : tellText(lead, message.buttonId ? say.NEARLY_READY : say.STILL_CREATING)),

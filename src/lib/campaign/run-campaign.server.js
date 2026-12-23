@@ -6,7 +6,9 @@ import { visibleText } from '@/lib/brand/category-check.server';
 import { makeImages } from '@/lib/campaign/make-image.server';
 import { findUnsafe } from '@/lib/campaign/moderate.server';
 import { planHooks, prepareCampaign } from '@/lib/campaign/plan.server';
+import { matchImages } from '@/lib/campaign/platforms';
 import { makePreview, uploadPreview } from '@/lib/campaign/preview.server';
+import { templateList } from '@/lib/campaign/template-image.server';
 import { writePosts } from '@/lib/campaign/write-post.server';
 import { readHomepage } from '@/core/lib/brand/scrape.server';
 import { db } from '@/lib/db';
@@ -139,10 +141,13 @@ async function writeCaptions(posts, plan) {
 async function addImages(job, posts, plan) {
     const missing = posts.filter((post) => post.caption && !post.image_done);
     if (!missing.length) return;
+    // Matched over all posts, so a retry of one post gives it the same image again.
+    const templates = matchImages(posts, templateList(job.template_image_path));
     const load = (saved) => (saved ? readSavedFile(saved) : null);
     const images = await makeImages(
-        missing.map(({ platform, hook, caption, image_text: imageText }) => ({ platform, hook, caption, imageText })), plan,
-        { template: await load(job.template_image_path), logo: await load(job.logo_path) },
+        await Promise.all(missing.map(async (post) => ({
+            platform: post.platform, hook: post.hook, caption: post.caption, imageText: post.image_text, template: await load(templates[posts.indexOf(post)]),
+        }))), plan, { logo: await load(job.logo_path) },
     );
     for (const [index, { image, quality, aspectRatio, imageRequired, error }] of images.entries()) {
         const post = missing[index];
