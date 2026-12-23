@@ -39,6 +39,10 @@ Until then KontentGro's default models are used, and the gate prints a note.
 
 `npm run brand -- https://example.com` runs the real category check, brand profile, logo and brief, and saves them in `storage/`. It needs the AI and search keys in `.env.local`, and each run costs a little.
 
+## Read the posts by hand
+
+`npm run posts -- example.com 1 1 1` writes the real posts for a brand saved by the command above. The numbers are LinkedIn, Instagram and Facebook posts and must add up to 3. It prints the posts and saves them next to the brand.
+
 ## Known package warnings
 
 `npm audit` still lists `domutils` and `css-what`, which come with `cheerio`; no fixed `cheerio` exists yet. The risk is a hostile page that stalls the parser, so `src/lib/brand/limit-markup.js` cuts such pages first. The `parse5` overrides in `package.json` can go once `cheerio` ships newer parts.

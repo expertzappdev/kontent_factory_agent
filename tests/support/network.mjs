@@ -42,17 +42,24 @@ function fakeRequest(protocol) {
 http.request = fakeRequest('http:');
 https.request = fakeRequest('https:');
 
+// Words that only one kind of prompt has.
+const KINDS = {
+    brand: 'expert brand analyst', category: 'banned category', strategy: 'Chief Content Strategist', hooks: 'You build content schedules',
+    post: 'You are the lead ghostwriter for', humanize: 'Senior Human Editor', validate: 'professional content editor', brief: 'campaign brief',
+};
+
 globalThis.fetch = async (input, init) => {
     const url = String(input?.url || input);
     const provider = url.includes('merge.dev') ? 'merge' : url.includes('openrouter.ai') ? 'openrouter' : null;
     if (!provider) throw new Error(`Unexpected request in a test: ${url}`);
     const body = JSON.parse(init.body);
     const text = JSON.stringify(body.input);
-    const kind = text.includes('expert brand analyst') ? 'brand' : text.includes('banned category') ? 'category' : text.includes('campaign brief') ? 'brief' : 'other';
+    const kind = Object.keys(KINDS).find((name) => text.includes(KINDS[name])) || 'other';
     const call = { provider, model: body.model, kind, prompt: body.input.at(-1).content.map((part) => part.text).join('') };
     world.aiCalls.push(call);
     try {
-        const answer = JSON.stringify(await world.ai(call));
+        const reply = await world.ai(call);
+        const answer = typeof reply === 'string' ? reply : JSON.stringify(reply);
         return Response.json({ id: 'r', created_at: 1, model: body.model, output: [{ type: 'message', role: 'assistant', id: 'm', content: [{ type: 'output_text', text: answer, annotations: [] }] }], usage: { input_tokens: 10, output_tokens: 5 } });
     } catch (error) {
         return Response.json({ error: { message: error.message, type: 'invalid_request_error', code: 'refused' } }, { status: 400 });
@@ -70,4 +77,9 @@ export const brandAnswer = (changes = {}) => ({
 export const briefAnswer = (changes = {}) => ({
     objective: 'Sales', description: 'Show home gardeners how the right tool saves an hour every weekend, so they browse the shop.', primary_cta: 'Shop the tools',
     audience: 'Home gardeners', audience_type: 'B2C', offering_type: 'Product', claim_restrictions: '', ...changes,
+});
+
+export const strategyAnswer = (changes = {}) => ({
+    theme: 'Saturdays back', pillars: ['Time', 'Care', 'Tools'], angle: 'Tools that give time back', keywords: ['gardening'], audience_persona: 'Busy gardener',
+    primary_objective: 'Sell more spades', target_audience_profile: 'City gardeners short on time', key_messages: ['Good tools save time', 'Built to last', 'Easy to clean'], ...changes,
 });

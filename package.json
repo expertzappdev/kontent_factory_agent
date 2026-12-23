@@ -14,7 +14,8 @@
     "gate": "node scripts/gate.mjs",
     "entry-link": "node scripts/entry-link.mjs",
     "core-sync": "node scripts/core-sync.mjs",
-    "brand": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/brand.mjs"
+    "brand": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/brand.mjs",
+    "posts": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/posts.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai": "3.0.137",
