@@ -38,7 +38,16 @@
         "value": "anthropic/claude-sonnet-5.5"
       }
     ],
-    "ai_settings": [],
+    "ai_settings": [
+      {
+        "config_payload": {
+          "scoring": {
+            "threshold": 80
+          }
+        },
+        "active": 1
+      }
+    ],
     "llm_models": [
       {
         "id": "68d92c06-8e26-4523-ba3d-78649621c0b4",

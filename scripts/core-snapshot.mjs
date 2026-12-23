@@ -17,8 +17,10 @@ const QUERIES = {
     creative_styles: 'SELECT name, prompt_logic FROM creative_styles',
     ai_detection_flags: 'SELECT pattern, reason, active FROM ai_detection_flags WHERE active = 1',
 };
-// Our own choice, kept in every snapshot: the latest Claude Sonnet that Merge offers writes, whatever KontentGro uses.
+// Our own choices, kept in every snapshot, whatever KontentGro uses: the latest Claude Sonnet that Merge offers writes, and
+// a post passes from this score (KontentGro: 85). Good posts often got 83 or 84, and were written again for nothing.
 const WRITER = 'anthropic/claude-sonnet-5.5';
+const PASS_SCORE = 80;
 const ENV = ['LLM_PROVIDER', 'IMAGE_DEFAULT_MODEL', 'IMAGE_DEFAULT_QUALITY', 'IMAGE_DEFAULT_STYLE', 'IMAGE_REVIEW_ENABLED', 'IMAGE_REVIEW_MODEL'];
 const SECRET = /EAA[A-Za-z0-9]{30,}|\b(?:sk|ntn|tvly|secret)[-_][A-Za-z0-9_-]{20,}|"[^"]*(?:api_?key|password|secret|access_?token)[^"]*"\s*:/i;
 
@@ -37,14 +39,21 @@ export async function readSettings(connection, env = {}) {
     }
 }
 
-/** The settings this app uses: KontentGro's, with our writer. */
+/** The settings this app uses: KontentGro's, with our writer and our pass score. */
 export function ourSettings({ env, tables }, source) {
     const ours = ['writer_model_master', 'humanizer_model_master'];
     const lookups = tables.system_lookups.filter(({ name }) => !ours.includes(name));
+    const [saved] = tables.ai_settings;
+    // MariaDB gives a JSON column as text.
+    const ai = typeof saved?.config_payload === 'string' ? JSON.parse(saved.config_payload) : saved?.config_payload;
     return {
         // A developer's computer uses a cheap image model that cannot follow a template.
         env: Object.fromEntries(Object.entries(env).filter(([name]) => source !== 'local' || name !== 'IMAGE_DEFAULT_MODEL')),
-        tables: { ...tables, system_lookups: [...lookups, ...ours.map((name) => ({ type: 'system_config', name, value: WRITER }))] },
+        tables: {
+            ...tables,
+            system_lookups: [...lookups, ...ours.map((name) => ({ type: 'system_config', name, value: WRITER }))],
+            ai_settings: [{ config_payload: { ...ai, scoring: { ...ai?.scoring, threshold: PASS_SCORE } }, active: 1 }],
+        },
     };
 }
 

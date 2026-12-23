@@ -38,6 +38,12 @@ test('settings go from the KontentGro database into the snapshot, and its own co
         assert.equal(ourSettings({ ...settings, env: { IMAGE_DEFAULT_MODEL: 'gpt' } }, 'production').env.IMAGE_DEFAULT_MODEL, 'gpt');
         assert.deepEqual(ours.tables.system_lookups.map(({ name, value }) => [name, value]), [['regeneration_limit', '2'], ['writer_model_master', 'anthropic/claude-sonnet-5.5'], ['humanizer_model_master', 'anthropic/claude-sonnet-5.5']]);
 
+        const kept = { config_payload: { scoring: { threshold: 80 }, maxTokens: { default: 900 } }, active: 1 };
+        assert.deepEqual(ours.tables.ai_settings, [kept]);
+        const asText = { ...settings.tables, ai_settings: [{ config_payload: '{"scoring":{"threshold":70},"maxTokens":{"default":900}}', active: 1 }] };
+        assert.deepEqual(ourSettings({ ...settings, tables: asText }, 'local').tables.ai_settings, [kept]);
+        assert.equal(ourSettings({ ...settings, tables: { ...settings.tables, ai_settings: [] } }, 'local').tables.ai_settings[0].config_payload.scoring.threshold, 80);
+
         const before = config.tables;
         config.tables = settings.tables;
         try {

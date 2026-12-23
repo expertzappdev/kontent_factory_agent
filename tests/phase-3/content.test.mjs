@@ -11,7 +11,8 @@ const { HOUSE_RULES } = await import('@/lib/campaign/house-rules');
 const { captionProblem, writePosts } = await import('@/lib/campaign/write-post.server');
 
 // KontentGro waits between tries; tests do not.
-config.tables.ai_settings = [{ active: 1, config_payload: { retry: { maxAttempts: 2, baseDelayMs: 1 } } }];
+const { scoring } = config.tables.ai_settings[0].config_payload; // The pass score of the real app.
+config.tables.ai_settings = [{ active: 1, config_payload: { scoring, retry: { maxAttempts: 2, baseDelayMs: 1 } } }];
 config.tables.creative_styles = [{ name: 'bold, playful', prompt_logic: 'STYLE FROM SNAPSHOT' }];
 config.tables.ai_detection_flags = [{ pattern: 'FLAG FROM SNAPSHOT', reason: '', active: 1 }];
 Math.random = () => 0;
@@ -108,7 +109,7 @@ test('a stand-in strategy never gets through', async () => {
 });
 
 test('a weak post gets one new attempt; the better one is kept and marked low', async () => {
-    const scores = [40, 40, 60, 60, 99];
+    const scores = [30, 30, 45, 45, 99];
     let written = 0;
     world.ai = answers({ post: (call) => goodPost(call, { score: scores[written], body: `${BODY.replace('Bad call', `Version ${written++}`)}` }) });
     const [low] = await writePosts(threePosts.slice(2), plan);
@@ -122,6 +123,18 @@ test('a weak post gets one new attempt; the better one is kept and marked low', 
     written = 0;
     world.ai = answers({ post: (call) => { if (written++ < 2) return goodPost(call, { score: 40 }); throw new Error('down'); } });
     assert.equal((await writePosts(threePosts.slice(2), plan))[0].quality, 'low');
+});
+
+test('a post passes from a score of 80', async () => {
+    const write = async (score) => {
+        let written = 0;
+        world.ai = answers({ post: (call) => { written += 1; return goodPost(call, { score }); } });
+        const [post] = await writePosts(threePosts.slice(2), plan);
+        return [post.score, post.quality, written];
+    };
+    // The writer's own score is 40% of the total; the rest of this post is perfect.
+    assert.deepEqual(await write(50), [80, 'ok', 1]);
+    assert.deepEqual(await write(47), [79, 'low', 4]);
 });
 
 test('a word the brand forbids counts as weak', async () => {
