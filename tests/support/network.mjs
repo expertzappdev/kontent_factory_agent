@@ -7,7 +7,8 @@ Object.assign(process.env, { LLM_PROVIDER: 'merge', MERGE_API_KEY: 'test', OPENR
 export const world = {};
 export function resetWorld() {
     // pages: address -> html, or { status, body }. search: query -> results. ai: call -> answer (throw for a refusal).
-    Object.assign(world, { pages: {}, search: () => [], ai: () => { throw new Error('No AI answer set'); }, requests: [], searches: [], aiCalls: [] });
+    // picture: call -> PNG, or { status, headers } for a failure. review: call -> what the image reviewer finds.
+    Object.assign(world, { pages: {}, search: () => [], ai: () => { throw new Error('No AI answer set'); }, picture: () => { throw new Error('No image set'); }, review: () => 'none', pictures: [], reviews: [], requests: [], searches: [], aiCalls: [] });
 }
 resetWorld();
 
@@ -44,25 +45,61 @@ https.request = fakeRequest('https:');
 
 // Words that only one kind of prompt has.
 const KINDS = {
-    brand: 'expert brand analyst', category: 'banned category', strategy: 'Chief Content Strategist', hooks: 'You build content schedules',
+    headline: 'best direct-response copywriters', headlineEditor: 'ruthless creative director', brand: 'expert brand analyst', category: 'banned category', strategy: 'Chief Content Strategist', hooks: 'You build content schedules',
     post: 'You are the lead ghostwriter for', humanize: 'Senior Human Editor', validate: 'professional content editor', brief: 'campaign brief',
 };
+
+/** OpenAI refuses a strict answer format in which any field is optional. */
+function checkFormat({ strict, schema } = {}) {
+    if (!strict) return;
+    JSON.stringify(schema, (key, value) => {
+        const missing = Object.keys(value?.type === 'object' ? value.properties || {} : {}).filter((name) => !value.required?.includes(name));
+        if (missing.length) throw new Error(`Invalid schema for response_format: missing ${missing.join(', ')}`);
+        return value;
+    });
+}
+const refusal = (error) => Response.json({ error: { message: error.message, type: 'invalid_request_error', code: 'refused' } }, { status: 400 });
+
+/** The image model. An edit carries the template as a file; a plain request is JSON. */
+async function pictureReply(body) {
+    const fields = typeof body === 'string' ? JSON.parse(body) : Object.fromEntries(body);
+    const call = { model: fields.model, prompt: fields.prompt, size: fields.size, template: fields.image ? Buffer.from(await fields.image.arrayBuffer()) : null };
+    world.pictures.push(call);
+    const picture = await world.picture(call);
+    if (Buffer.isBuffer(picture)) return Response.json({ created: 1, data: [{ b64_json: picture.toString('base64') }] });
+    return Response.json({ error: { message: 'refused' } }, picture);
+}
+
+/** The image reviewer sees the finished image and answers with one flaw, or 'none'. */
+async function reviewReply(body) {
+    const { messages, model, response_format: format } = JSON.parse(body);
+    try { checkFormat(format?.json_schema); } catch (error) { return refusal(error); }
+    const [facts, artwork] = messages.at(-1).content;
+    const call = { ...JSON.parse(facts.text), artwork: Buffer.from(artwork.image_url.url.split(',')[1], 'base64') };
+    world.reviews.push(call);
+    const issue = await world.review(call);
+    if (!issue) return Response.json({ error: { message: 'down' } }, { status: 500 });
+    return Response.json({ id: 'r', created: 1, model, choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify({ issue, evidence: 'Seen top left' }) }, finish_reason: 'stop' }] });
+}
 
 globalThis.fetch = async (input, init) => {
     const url = String(input?.url || input);
     const provider = url.includes('merge.dev') ? 'merge' : url.includes('openrouter.ai') ? 'openrouter' : null;
     if (!provider) throw new Error(`Unexpected request in a test: ${url}`);
+    if (url.includes('/images/')) return pictureReply(init.body);
+    if (url.endsWith('/chat/completions')) return reviewReply(init.body);
     const body = JSON.parse(init.body);
     const text = JSON.stringify(body.input);
     const kind = Object.keys(KINDS).find((name) => text.includes(KINDS[name])) || 'other';
     const call = { provider, model: body.model, kind, prompt: body.input.at(-1).content.map((part) => part.text).join('') };
     world.aiCalls.push(call);
     try {
+        checkFormat(body.text?.format);
         const reply = await world.ai(call);
         const answer = typeof reply === 'string' ? reply : JSON.stringify(reply);
         return Response.json({ id: 'r', created_at: 1, model: body.model, output: [{ type: 'message', role: 'assistant', id: 'm', content: [{ type: 'output_text', text: answer, annotations: [] }] }], usage: { input_tokens: 10, output_tokens: 5 } });
     } catch (error) {
-        return Response.json({ error: { message: error.message, type: 'invalid_request_error', code: 'refused' } }, { status: 400 });
+        return refusal(error);
     }
 };
 

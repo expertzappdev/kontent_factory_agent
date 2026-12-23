@@ -43,6 +43,10 @@ Until then KontentGro's default models are used, and the gate prints a note.
 
 `npm run posts -- example.com 1 1 1` writes the real posts for a brand saved by the command above. The numbers are LinkedIn, Instagram and Facebook posts and must add up to 3. It prints the posts and saves them next to the brand.
 
+## Look at the images by hand
+
+`npm run images -- example.com template.png` makes the 3 images for those posts and saves them in the same folder. The template is optional. Images cost more than text, about 5 US cents each by KontentGro's estimate, and a corrected image is paid for twice.
+
 ## Known package warnings
 
 `npm audit` still lists `domutils` and `css-what`, which come with `cheerio`; no fixed `cheerio` exists yet. The risk is a hostile page that stalls the parser, so `src/lib/brand/limit-markup.js` cuts such pages first. The `parse5` overrides in `package.json` can go once `cheerio` ships newer parts.

@@ -4,6 +4,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { parseEnv } from 'node:util';
 import { freshDatabase, startMysql } from '../tests/support/throwaway-mysql.mjs';
 import { APP_SECRET, PHONE_ID } from '../tests/support/whatsapp.mjs';
 
@@ -75,7 +76,9 @@ async function checkBuiltApp(files, mysqlDir) {
     const { url, pool } = await freshDatabase(mysqlDir);
     await pool.end();
     const port = await freePort();
-    const env = { ...process.env, DATABASE_URL: url, LAUNCH_AGENT_ENABLED: 'true', WHATSAPP_APP_SECRET: APP_SECRET, WHATSAPP_PHONE_NUMBER_ID: PHONE_ID, WHATSAPP_ACCESS_TOKEN: 'test' };
+    // Next reads .env.local too. Empty values win over it, so the check never holds a real key.
+    const real = fs.existsSync('.env.local') ? Object.keys(parseEnv(fs.readFileSync('.env.local', 'utf8'))) : [];
+    const env = { ...process.env, ...Object.fromEntries(real.map((name) => [name, ''])), DATABASE_URL: url, LAUNCH_AGENT_ENABLED: 'true', WHATSAPP_APP_SECRET: APP_SECRET, WHATSAPP_PHONE_NUMBER_ID: PHONE_ID, WHATSAPP_ACCESS_TOKEN: 'test' };
     const app = spawn('node_modules/.bin/next', ['start', '-H', '127.0.0.1', '-p', String(port)], { env });
     let log = '';
     app.stdout.on('data', (chunk) => { log += chunk; });

@@ -15,7 +15,8 @@
     "entry-link": "node scripts/entry-link.mjs",
     "core-sync": "node scripts/core-sync.mjs",
     "brand": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/brand.mjs",
-    "posts": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/posts.mjs"
+    "posts": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/posts.mjs",
+    "images": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/images.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai": "3.0.137",
@@ -24,6 +25,7 @@
     "cheerio": "1.2.0",
     "mysql2": "3.27.0",
     "next": "16.4.5",
+    "openai": "6.38.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "sharp": "0.35.6",

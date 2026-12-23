@@ -8,10 +8,10 @@ registerHooks({
     resolve(specifier, context, nextResolve) {
         if (specifier === 'server-only') return { url: 'data:text/javascript,', shortCircuit: true };
         if (specifier === 'next/server') return nextResolve('next/server.js', context);
-        if (specifier.startsWith('@/')) {
-            const url = new URL(specifier.slice(2), SRC);
-            return nextResolve(fs.statSync(url, { throwIfNoEntry: false })?.isFile() ? url.href : `${url.href}.js`, context);
-        }
+        // Like Next, app files may leave out ".js".
+        const base = specifier.startsWith('@/') ? new URL(specifier.slice(2), SRC)
+            : specifier.startsWith('.') && context.parentURL?.startsWith(SRC.href) ? new URL(specifier, context.parentURL) : null;
+        if (base) return nextResolve(fs.statSync(base, { throwIfNoEntry: false })?.isFile() ? base.href : `${base.href}.js`, context);
         return nextResolve(specifier, context);
     },
 });
