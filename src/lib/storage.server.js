@@ -18,6 +18,12 @@ export async function saveFile(folder, name, data) {
     return `${folder}/${name}`;
 }
 
+/** Deletes a lead's whole folder. Only an id can name it, so this can never reach anything else. */
+export async function deleteFolder(id) {
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) throw new Error('Unsafe folder name');
+    await fs.rm(path.join(process.env.STORAGE_DIR || 'storage', id), { recursive: true, force: true });
+}
+
 /** Reads a file by the path saveFile returned. */
 export function readSavedFile(saved) {
     const parts = String(saved).split('/');

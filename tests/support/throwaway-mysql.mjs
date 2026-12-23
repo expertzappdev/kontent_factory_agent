@@ -24,7 +24,7 @@ export async function startMysql() {
     };
     try {
         await promisify(execFile)(MYSQLD, [...base, '--initialize-insecure']);
-        server = spawn(MYSQLD, [...base, '--skip-networking', '--mysqlx=OFF', '--skip-log-bin', `--socket=${dir}/s`, `--pid-file=${dir}/pid`], { stdio: 'ignore' });
+        server = spawn(MYSQLD, [...base, '--skip-networking', '--mysqlx=OFF', '--default-time-zone=+05:30', '--skip-log-bin', `--socket=${dir}/s`, `--pid-file=${dir}/pid`], { stdio: 'ignore' });
         for (let attempt = 0; ; attempt += 1) {
             try {
                 await (await mysql.createConnection({ user: 'root', socketPath: `${dir}/s` })).end();
@@ -56,5 +56,7 @@ export async function freshDatabase(dir = process.env.TEST_MYSQL_DIR) {
         await admin.end();
     }
     const url = `mysql://root@localhost/${name}?socketPath=${encodeURIComponent(socketPath)}`;
-    return { url, pool: mysql.createPool({ uri: url, timezone: 'Z', connectionLimit: 10 }) };
+    const pool = mysql.createPool({ uri: url, timezone: 'Z', connectionLimit: 10 });
+    pool.on('connection', (connection) => connection.query("SET time_zone = '+00:00'"));
+    return { url, pool };
 }

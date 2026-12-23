@@ -61,7 +61,7 @@ One setting is ours: Claude Sonnet 5.5, the latest Sonnet that Merge offers, wri
 
 `src/lib/bot/bot.server.js` answers messages, one function per step (`brands.step`), and `messages.js` holds every sentence. A step changes only with a conditional update, so double taps and repeated deliveries do nothing. `src/lib/campaign/run-campaign.server.js` makes the posts in the background and saves every finished part, so a second run continues where the first one stopped.
 
-A crontab on the server must call this every 5 minutes. It publishes the posts that are due, retries a failed campaign once and picks up work from a server that was restarted:
+A crontab on the server must call this every 5 minutes. It publishes the posts that are due, retries a failed campaign once, picks up work from a server that was restarted, and does the jobs under "For the team" below:
 
 ```
 */5 * * * * curl -fsS -X POST -H "Authorization: Bearer <CRON_SECRET>" https://<app>/api/cron/tick
@@ -76,6 +76,12 @@ A crontab on the server must call this every 5 minutes. It publishes the posts t
 `src/lib/publish/platforms.server.js` says how each platform posts. Facebook and Instagram share one login (`src/lib/meta/`), which asks only for the platforms the lead chose. With several Facebook Pages the lead chooses one on `/launch/pages`. Facebook gets the image with the post. Instagram fetches it itself, so it gets a signed link to a JPEG that ends after an hour (`/media/...`).
 
 To try a real login locally, set `PUBLIC_BASE_URL=http://localhost:3000` and add `http://localhost:3000/api/linkedin/callback` to the LinkedIn app, and `http://localhost:3000/api/meta/callback` to the Meta app. Posting to Instagram needs a public https address, for example a tunnel. Until Meta's App Review is done, only people with a role in the Meta app can connect.
+
+## For the team
+
+- **Notion:** `src/lib/crm/notion.server.js` keeps one row for each lead, from the first message on. When Notion is down, the changes wait for the next cron call. Edits the team makes in the columns this app fills are overwritten. A row the team deletes stays deleted.
+- **Ad tracking:** `src/lib/ads/ad-events.server.js` tells Meta how far leads from its ads got. It is off until `CAPI_DATASET_ID` and `WHATSAPP_BUSINESS_ACCOUNT_ID` are filled in.
+- **Cleanup:** after 7 days, the posts and files of leads who scheduled nothing are deleted. The lead's own row stays, so the trial cannot be used twice. `npm run cleanup` lists them and deletes nothing. The cron deletes only when `CLEANUP_ENABLED=true`.
 
 ## Links for each way in
 

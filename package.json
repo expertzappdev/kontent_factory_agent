@@ -12,6 +12,7 @@
     "start": "next start",
     "lint": "eslint .",
     "gate": "node scripts/gate.mjs",
+    "cleanup": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/cleanup.mjs",
     "entry-link": "node scripts/entry-link.mjs",
     "core-sync": "node scripts/core-sync.mjs",
     "brand": "node --env-file-if-exists=.env.local --import ./tests/support/register.mjs scripts/brand.mjs",

@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS brands (
   instagram_connected_at    DATETIME(6)  NULL,
   -- CRM
   notion_page_id            VARCHAR(64)  NULL,
+  notion_synced_at          DATETIME(6)  NULL,      -- Notion has every change up to here
+  ad_events_sent            VARCHAR(190) NOT NULL DEFAULT '',  -- names already sent to Meta, with commas
   created_at                DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),  -- 7-day window start
   updated_at                DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
                                          ON UPDATE CURRENT_TIMESTAMP(6),

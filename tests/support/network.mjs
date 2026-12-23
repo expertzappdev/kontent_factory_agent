@@ -11,8 +11,9 @@ export function resetWorld() {
     // picture: call -> PNG, or { status, headers } for a failure. review: call -> what the image reviewer finds.
     // linkedin: call name (token, member, register, upload, create) -> a Response, or throw for a lost answer. Its calls are kept in linkedinCalls.
     // meta and metaCalls: the same for Facebook and Instagram, see fake-meta.mjs.
+    // notion: call -> a Response, or throw. notionPages: page id -> properties.
     // unsafe: caption -> what the safety check finds, or ''. media: WhatsApp media id -> bytes. send: WhatsApp message -> false when Meta refuses it.
-    Object.assign(world, { pages: {}, search: () => [], ai: () => { throw new Error('No AI answer set'); }, picture: () => { throw new Error('No image set'); }, review: () => 'none', unsafe: () => '', media: {}, linkedin: {}, linkedinCalls: [], meta: {}, metaCalls: [], send: () => true, sent: [], uploads: [], checked: [], pictures: [], reviews: [], requests: [], searches: [], aiCalls: [] });
+    Object.assign(world, { pages: {}, search: () => [], ai: () => { throw new Error('No AI answer set'); }, picture: () => { throw new Error('No image set'); }, review: () => 'none', unsafe: () => '', media: {}, linkedin: {}, linkedinCalls: [], meta: {}, metaCalls: [], notion: null, notionPages: new Map(), notionCalls: [], send: () => true, sent: [], uploads: [], checked: [], pictures: [], reviews: [], requests: [], searches: [], aiCalls: [] });
 }
 resetWorld();
 
@@ -136,8 +137,24 @@ async function linkedinReply(url, { headers = {}, body } = {}) {
     }[name]();
 }
 
+/** Notion with one list. Pages are kept in world.notionPages. */
+async function notionReply(url, { method, body }) {
+    const call = { method, path: new URL(url).pathname.replace('/v1/', ''), body: JSON.parse(body) };
+    world.notionCalls.push(call);
+    const custom = await world.notion?.(call);
+    if (custom) return custom;
+    if (call.path.endsWith('/query')) {
+        const wanted = call.body.filter.rich_text.equals;
+        return Response.json({ results: [...world.notionPages].filter(([, page]) => page['KG Lead ID'].rich_text[0].text.content === wanted).map(([id]) => ({ id })) });
+    }
+    const id = method === 'POST' ? `page-${world.notionPages.size + 1}` : call.path.split('/')[1];
+    world.notionPages.set(id, { ...world.notionPages.get(id), ...call.body.properties });
+    return Response.json({ id });
+}
+
 globalThis.fetch = async (input, init) => {
     const url = String(input?.url || input);
+    if (url.startsWith('https://api.notion.com/')) return notionReply(url, init);
     if (/^https:\/\/(?:www|api)\.linkedin\.com\//.test(url)) return linkedinReply(url, init);
     // WhatsApp's ids are numbers. The Pages and accounts in fake-meta.mjs have names.
     if (/^https:\/\/graph\.facebook\.com\/v[\d.]+\/(?!\d+(?:\/|$))/.test(url)) return metaReply(url, init, { calls: world.metaCalls, answers: world.meta });
