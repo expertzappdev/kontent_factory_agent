@@ -42,9 +42,9 @@ test('email and website, the same questions as in the chat, and 3 finished posts
     const { state, notice } = await picture(id, '#00aa55');
     assert.deepEqual([state.images, notice], [1, undefined]);
     const { state: where } = await press(id, 'template:done');
-    assert.deepEqual([where.step, where.mixes.length], ['awaiting_platforms', 13]);
+    assert.deepEqual([where.step, where.choices.length], ['awaiting_platforms', 13]);
     assert.equal((await press(id, 'goal:leads')).state.step, 'awaiting_platforms', 'a button of an earlier question changes nothing');
-    const { state: waiting } = await press(id, where.mixes[0].id);
+    const { state: waiting } = await press(id, where.choices[0].id);
     assert.deepEqual([waiting.step, waiting.site], ['generating', 'acme.example']);
     await settle();
     assert.deepEqual(await loadFunnel(id), { step: 'ready' });

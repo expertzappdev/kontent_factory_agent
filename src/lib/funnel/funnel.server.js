@@ -1,6 +1,7 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import { handleMessage } from '@/lib/bot/bot.server';
+import { ASK_ACTION, ASK_GOAL, ASK_OFFER } from '@/lib/bot/messages';
 import { findWebsite, hostOf } from '@/lib/bot/website';
 import { enabledPlatforms, mixOptions, singleOptions } from '@/lib/campaign/platforms';
 import { templateList } from '@/lib/campaign/template-image.server';
@@ -26,6 +27,14 @@ function progress({ posts_json: json }) {
     return posts.some((post) => !post.image_done) ? 'design' : 'check';
 }
 
+/** The buttons of a question: [{ id, title }]. */
+function choicesOf(step, platforms) {
+    const asked = { awaiting_goal: ASK_GOAL, awaiting_offer: ASK_OFFER, awaiting_action: ASK_ACTION }[step];
+    if (asked) return asked.buttons;
+    if (step !== 'awaiting_platforms') return [];
+    return [...mixOptions(platforms), ...singleOptions(platforms).map(({ id, title }) => ({ id, title: `Only 1 post: ${title}` }))].map(({ id, title }) => ({ id, title }));
+}
+
 /** What the page shows a website lead right now, fresh from the database, or null when there is nothing to go on with. */
 export async function loadFunnel(brandId) {
     const [[lead]] = await db.query(
@@ -39,11 +48,8 @@ export async function loadFunnel(brandId) {
     if (lead.step === 'generating') return { step: 'generating', site, progress: progress(lead), slow: lead.generation_attempts > 0 };
     if (!ASKING.includes(lead.step)) return { step: 'ready' };
     const platforms = enabledPlatforms();
-    return {
-        step: lead.step === 'started' ? 'awaiting_website' : lead.step, site, platforms,
-        images: templateList(lead.template_image_path).length,
-        ...(lead.step === 'awaiting_platforms' && { mixes: [...mixOptions(platforms), ...singleOptions(platforms).map(({ id, title }) => ({ id, title: `Only 1 post: ${title}` }))].map(({ id, title }) => ({ id, title })) }),
-    };
+    const step = lead.step === 'started' ? 'awaiting_website' : lead.step;
+    return { step, site, platforms, images: templateList(lead.template_image_path).length, choices: choicesOf(step, platforms) };
 }
 
 /** Counts the answer. False when this lead sends far more than a person can. */

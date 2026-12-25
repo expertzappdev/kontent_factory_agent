@@ -15,24 +15,18 @@ export function sessionCookie(brandId, until) {
 /** Remembers during a login which post the lead tapped in the chat, so that the bot can go on with it. It gives no access to anything. */
 export const postCookie = (idx) => `${POST_COOKIE}=${/^\d$/.test(idx) ? idx : ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600`;
 
-const cookiesOf = (request) => Object.fromEntries((request.headers.get('cookie') || '').split(';').map((part) => part.trim().split('=')));
-
-/** The id in a session cookie, also for a lead whose posts are not made yet. Null without a valid cookie or when the agent is switched off. */
-export const brandIdOf = (cookieValue) => (isAgentEnabled() ? readSigned('launch', cookieValue) : null);
-export const brandIdFromRequest = (request) => brandIdOf(cookiesOf(request)[COOKIE]);
-
 /**
  * The lead behind a session cookie, fresh from the database, or null: no valid cookie, trial over, or the agent is switched
  * off. Every page and route gets its lead here, so a request can never name another one.
  */
 export async function findLead(cookieValue) {
-    const brandId = brandIdOf(cookieValue);
+    const brandId = isAgentEnabled() ? readSigned('launch', cookieValue) : null;
     return brandId ? loadLead(brandId) : null;
 }
 
 /** The lead who sent this request, with `tapped`: the number of the post they came from, if any. */
 export async function leadFromRequest(request) {
-    const cookies = cookiesOf(request);
+    const cookies = Object.fromEntries((request.headers.get('cookie') || '').split(';').map((part) => part.trim().split('=')));
     const lead = await findLead(cookies[COOKIE]);
     return lead && { ...lead, tapped: Number(cookies[POST_COOKIE]) };
 }

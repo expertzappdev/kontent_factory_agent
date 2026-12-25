@@ -1,5 +1,5 @@
 import 'server-only';
-import { publicUrl } from '@/lib/launch/link.server';
+import { callbackUrl } from '@/lib/launch/link.server';
 import { PublishError } from '@/lib/publish/publish-error';
 
 const VERSION = 'v23.0';
@@ -7,7 +7,6 @@ const TIMEOUT_MS = 20_000;
 const UPLOAD_TIMEOUT_MS = 60_000;
 const MAX_PAGE_BATCHES = 20;
 const IMAGE_CHECKS = 10;
-const callbackUrl = () => publicUrl('/api/meta/callback');
 
 class GraphError extends Error {
     constructor(action, message, { status = 0, code = 0 } = {}) {
@@ -35,17 +34,17 @@ async function graph(action, path, { token, query, body, timeout = TIMEOUT_MS } 
     return data;
 }
 
-export function metaLoginUrl(state, scopes) {
+export function metaLoginUrl(lead, state, scopes) {
     if (!process.env.META_APP_ID) throw new Error('META_APP_ID is not set');
     return `https://www.facebook.com/${VERSION}/dialog/oauth?${new URLSearchParams({
-        client_id: process.env.META_APP_ID, redirect_uri: callbackUrl(), state, scope: scopes.join(','), response_type: 'code', auth_type: 'rerequest', display: 'page',
+        client_id: process.env.META_APP_ID, redirect_uri: callbackUrl(lead, 'meta'), state, scope: scopes.join(','), response_type: 'code', auth_type: 'rerequest', display: 'page',
     })}`;
 }
 
 /** Finishes the login with a token that lasts about 60 days, much longer than a trial. */
-export async function finishMetaLogin(code) {
+export async function finishMetaLogin(lead, code) {
     const app = { client_id: process.env.META_APP_ID, client_secret: process.env.META_APP_SECRET };
-    const short = await graph('Meta login', 'oauth/access_token', { query: { ...app, redirect_uri: callbackUrl(), code } });
+    const short = await graph('Meta login', 'oauth/access_token', { query: { ...app, redirect_uri: callbackUrl(lead, 'meta'), code } });
     const long = await graph('Meta long login', 'oauth/access_token', { query: { ...app, grant_type: 'fb_exchange_token', fb_exchange_token: short.access_token } });
     if (!long.access_token) throw new Error('Meta login gave no token');
     return { token: long.access_token, expiresAt: long.expires_in > 0 ? new Date(Date.now() + long.expires_in * 1000) : null };

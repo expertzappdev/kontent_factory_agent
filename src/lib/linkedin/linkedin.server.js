@@ -1,5 +1,5 @@
 import 'server-only';
-import { publicUrl } from '@/lib/launch/link.server';
+import { callbackUrl } from '@/lib/launch/link.server';
 import { PublishError } from '@/lib/publish/publish-error';
 
 // The same calls as KontentGro. Unlike there, creating a post is never repeated: a lost answer could mean a second post.
@@ -7,12 +7,11 @@ const API = 'https://api.linkedin.com/v2';
 const SCOPES = 'openid profile email w_member_social';
 const TIMEOUT_MS = 30_000;
 const UPLOAD_TIMEOUT_MS = 60_000;
-const callbackUrl = () => publicUrl('/api/linkedin/callback');
 
-export function loginUrl(state) {
+export function loginUrl(lead, state) {
     if (!process.env.LINKEDIN_CLIENT_ID) throw new Error('LINKEDIN_CLIENT_ID is not set');
     return `https://www.linkedin.com/oauth/v2/authorization?${new URLSearchParams({
-        response_type: 'code', client_id: process.env.LINKEDIN_CLIENT_ID, redirect_uri: callbackUrl(), state, scope: SCOPES, prompt: 'login', max_age: '0',
+        response_type: 'code', client_id: process.env.LINKEDIN_CLIENT_ID, redirect_uri: callbackUrl(lead, 'linkedin'), state, scope: SCOPES, prompt: 'login', max_age: '0',
     })}`;
 }
 
@@ -23,10 +22,10 @@ async function readJson(response, action) {
 }
 
 /** Finishes the login: the token and who it belongs to. */
-export async function finishLogin(code) {
+export async function finishLogin(lead, code) {
     const token = await readJson(await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
         method: 'POST',
-        body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id: process.env.LINKEDIN_CLIENT_ID, client_secret: process.env.LINKEDIN_CLIENT_SECRET, redirect_uri: callbackUrl() }),
+        body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id: process.env.LINKEDIN_CLIENT_ID, client_secret: process.env.LINKEDIN_CLIENT_SECRET, redirect_uri: callbackUrl(lead, 'linkedin') }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
     }), 'LinkedIn login');
     if (!token.access_token || !(token.expires_in > 0)) throw new Error('LinkedIn login gave no token');

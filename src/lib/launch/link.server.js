@@ -1,6 +1,7 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import { db } from '@/lib/db';
+import { isWebLead } from '@/lib/funnel/web-lead.server';
 import { trialEnd } from '@/lib/trial';
 
 const LINK_MINUTES = 15;
@@ -11,6 +12,13 @@ export function publicUrl(path) {
     const base = process.env.PUBLIC_BASE_URL;
     if (!base) throw new Error('PUBLIC_BASE_URL is not set');
     return new URL(path, base).href;
+}
+
+/** Where LinkedIn (`linkedin`) or Meta (`meta`) sends the lead back: a lead from the website to KontentGro, which passes the answer on. */
+export function callbackUrl(lead, provider) {
+    if (!isWebLead(lead.waId)) return publicUrl(`/api/${provider}/callback`);
+    if (!process.env.KONTENTGRO_URL) throw new Error('KONTENTGRO_URL is not set');
+    return new URL(`/api/free-posts/${provider}/callback`, process.env.KONTENTGRO_URL).href;
 }
 
 /** A new link to the posting page, or straight to the login that one post needs. It works once, for 15 minutes, and replaces the lead's earlier link. */

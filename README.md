@@ -75,11 +75,22 @@ The free plan's own cron runs only once a day, so an outside service such as cro
 
 ## The website funnel
 
-The homepage (`/`) is a second way in, without WhatsApp: email and website, the same questions, a waiting screen, and then `/launch` to connect, post and schedule. There is no second bot. `src/lib/funnel/funnel.server.js` hands every answer to `handleMessage`, and `src/app/funnel/funnel.js` shows the screen for the lead's step.
+A second way in, without WhatsApp. The pages are in KontentGro, at `https://kontentgro.com/resources/free-posts`. This app is only the API behind them: the bot, the database, the AI, the logins and the posting. The browser talks to KontentGro alone, and KontentGro's server calls `/api/funnel` here:
+
+| Route | What it does |
+|---|---|
+| `POST /api/funnel/start` | `{ email, website }` starts a lead and gives a `session` |
+| `GET`, `POST /api/funnel` | the screen to show now; one answer: `{ button }`, `{ text }` or a picture |
+| `GET`, `POST /api/funnel/posts` | the finished posts and accounts; post now or at a time |
+| `GET /api/funnel/posts/<number>` | a preview image |
+| `GET`, `POST /api/funnel/login/<linkedin or meta>` | the login's address; what the platform sent back |
+| `GET`, `POST /api/funnel/pages` | the Facebook Pages; the chosen one |
+
+Every call needs `Authorization: Bearer <KONTENTGRO_API_SECRET>`. `x-lead-session` carries the session and `x-visitor-address` the visitor's internet address (`src/lib/funnel/api.server.js`). There is no second bot: `src/lib/funnel/funnel.server.js` hands every answer to `handleMessage`.
 
 A website lead has `web:` and a code made from the email address in `brands.wa_id`, so one email address gets one trial. The WhatsApp client never sends to such a lead; what the bot says goes to the page. `src/lib/funnel/exists.server.js` refuses temporary mailboxes, email domains that take no mail and websites that do not exist. It asks `dns.google`, which gets only the domain name. Still, nobody proves that an email address is theirs, so a used address works only in the browser that started with it.
 
-Every trial costs AI money, so one internet address can start 2 a day and the whole website 50 (`WEB_LEADS_PER_DAY`). The internet address is read from `x-real-ip`. Vercel sets it; on another server the proxy must.
+Every trial costs AI money, so one internet address can start 2 a day and the whole website 50 (`WEB_LEADS_PER_DAY`).
 
 ## Posting from the chat
 

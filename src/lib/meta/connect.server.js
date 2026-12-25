@@ -1,8 +1,11 @@
 import 'server-only';
 import { tellConnected } from '@/lib/bot/posting.server';
 import { db } from '@/lib/db';
-import { finishMetaLogin, grantedScopes, listPages } from '@/lib/meta/graph.server';
-import { decrypt, encrypt } from '@/lib/secrets.server';
+import { createLogger } from '@/lib/logger';
+import { finishMetaLogin, grantedScopes, listPages, metaLoginUrl } from '@/lib/meta/graph.server';
+import { decrypt, encrypt, LOGIN_MS, readSigned, sign } from '@/lib/secrets.server';
+
+const logger = createLogger({ area: 'meta-login' });
 
 // The same permissions as KontentGro, without the one for statistics. Posting to Instagram also needs pages_read_engagement.
 const NEEDED = {
@@ -10,10 +13,10 @@ const NEEDED = {
     Instagram: ['pages_show_list', 'pages_read_engagement', 'instagram_basic', 'instagram_content_publish'],
 };
 /** The lead's platforms that one Meta login covers. */
-export const metaPlatforms = (lead) => lead.platforms.filter((platform) => NEEDED[platform]);
+const metaPlatforms = (lead) => lead.platforms.filter((platform) => NEEDED[platform]);
 
 /** Asked for in one login, only for the platforms the lead chose. business_management also shows Pages owned by a business. */
-export const scopesFor = (platforms) => [...new Set(['public_profile', ...platforms.flatMap((platform) => NEEDED[platform]), 'business_management'])];
+const scopesFor = (platforms) => [...new Set(['public_profile', ...platforms.flatMap((platform) => NEEDED[platform]), 'business_management'])];
 
 /** What this login can be used for: the platforms with every permission, and the Pages that fit at least one of them. */
 async function readLogin(lead, token) {
@@ -36,9 +39,15 @@ async function savePage(lead, { token, expiresAt, usable }, page) {
     return usable.includes('Instagram') && !instagram ? 'instagram_missing' : 'meta_connected';
 }
 
+/** The address of Meta's login for this lead, or null when no post is for Facebook or Instagram. It asks only for the platforms the lead chose. */
+export function startMeta(lead) {
+    const platforms = metaPlatforms(lead);
+    return platforms.length ? metaLoginUrl(lead, sign('meta', lead.id, new Date(Date.now() + LOGIN_MS)), scopesFor(platforms)) : null;
+}
+
 /** After the login. Returns the notice for the lead, or "choose" when they have more than one Page. */
-export async function connectMeta(lead, code) {
-    const login = await finishMetaLogin(code);
+async function connectMeta(lead, code) {
+    const login = await finishMetaLogin(lead, code);
     const { usable, all, pages } = await readLogin(lead, login.token);
     if (!usable.length) return 'meta_permission';
     if (!pages.length) return all.length ? 'instagram_missing' : 'meta_no_page';
@@ -50,6 +59,23 @@ export async function connectMeta(lead, code) {
         [encrypt(login.token), login.expiresAt, lead.id],
     );
     return 'choose';
+}
+
+/** Uses what Meta sent back. Returns the notice for the lead, or "choose" as above. */
+export async function finishMeta(lead, { state, code, error: refused }) {
+    // The login must have been started by this lead, as for LinkedIn.
+    if (readSigned('meta', state) !== lead.id || !metaPlatforms(lead).length) return 'meta_failed';
+    if (!code) {
+        const reason = refused || 'no code';
+        logger.warn('Meta login not finished', { brandId: lead.id, error: reason.slice(0, 100) });
+        return reason === 'access_denied' ? 'meta_cancelled' : 'meta_failed';
+    }
+    try {
+        return await connectMeta(lead, code);
+    } catch (error) {
+        logger.error('Meta login failed', { brandId: lead.id, error: error.message });
+        return 'meta_failed';
+    }
 }
 
 /** The Pages to choose from, read again from Meta, or null when the lead must log in first. */

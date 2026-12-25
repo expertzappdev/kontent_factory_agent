@@ -84,7 +84,7 @@ async function checkBuiltApp(files, mysqlDir) {
     const real = fs.existsSync('.env.local') ? Object.keys(parseEnv(fs.readFileSync('.env.local', 'utf8'))) : [];
     const storage = path.join(mysqlDir, 'storage');
     const forLaunch = { STORAGE_DIR: storage, PUBLIC_BASE_URL: `http://127.0.0.1:${port}`, LAUNCH_COOKIE_SECRET: 'a'.repeat(64), TOKEN_ENCRYPTION_KEY: 'b'.repeat(64), LINKEDIN_CLIENT_ID: 'test', LINKEDIN_CLIENT_SECRET: 'test', META_APP_ID: 'test', META_APP_SECRET: 'test' };
-    const forTeam = { NOTION_TOKEN: 'test', NOTION_LEADS_DATA_SOURCE_ID: 'list', CAPI_DATASET_ID: 'dataset', WHATSAPP_BUSINESS_ACCOUNT_ID: 'waba', CLEANUP_ENABLED: 'true' };
+    const forTeam = { KONTENTGRO_API_SECRET: 'test-site-secret', KONTENTGRO_URL: 'https://kg.example', NOTION_TOKEN: 'test', NOTION_LEADS_DATA_SOURCE_ID: 'list', CAPI_DATASET_ID: 'dataset', WHATSAPP_BUSINESS_ACCOUNT_ID: 'waba', CLEANUP_ENABLED: 'true' };
     const env = { ...process.env, ...Object.fromEntries(real.map((name) => [name, ''])), ...forLaunch, ...forTeam, DATABASE_URL: url, LAUNCH_AGENT_ENABLED: 'true', WHATSAPP_APP_SECRET: APP_SECRET, WHATSAPP_PHONE_NUMBER_ID: PHONE_ID, WHATSAPP_ACCESS_TOKEN: 'test', WHATSAPP_PUBLIC_NUMBER: '15550001111', CRON_SECRET: 'test-cron-secret', NODE_OPTIONS: noNetwork, SENT_FILE: sentFile };
     const app = spawn('node_modules/.bin/next', ['start', '-H', '127.0.0.1', '-p', String(port)], { env });
     let log = '';

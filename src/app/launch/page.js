@@ -1,27 +1,13 @@
 import { cookies } from 'next/headers';
-import Link from 'next/link';
 import LaunchPanel from '@/app/launch/launch-panel';
 import { Message, Shell } from '@/app/launch/shell';
 import { connected } from '@/lib/bot/messages';
-import { isWebLead } from '@/lib/funnel/web-lead.server';
 import { isLinkValid } from '@/lib/launch/link.server';
 import { LOGIN } from '@/lib/launch/login';
-import { shownPosts } from '@/lib/launch/schedule';
+import { newlyConnected, NOTICES } from '@/lib/launch/notices';
+import { postsForPage } from '@/lib/launch/posts-for-page';
 import { COOKIE, findLead } from '@/lib/launch/session.server';
-import { postText } from '@/lib/publish/post-text';
 import { isAgentEnabled } from '@/lib/whatsapp/inbound.server';
-
-const NOTICES = {
-    not_posted: 'This post was already sent, or the page was out of date. Please check it below.',
-    linkedin_cancelled: 'LinkedIn was not connected. You can try again.',
-    linkedin_failed: "We couldn't connect LinkedIn. Please try again.",
-    meta_partial: 'One account is connected. For the other one, connect again and leave every permission switched on.',
-    meta_cancelled: 'Your account was not connected. You can try again.',
-    meta_failed: "We couldn't connect your account. Please try again.",
-    meta_permission: "We didn't get permission to post. Please connect again and leave every permission switched on.",
-    meta_no_page: 'We found no Facebook Page that you can post to. Connect again and choose your Page in the Facebook window.',
-    instagram_missing: 'We found no Instagram account linked to your Page. Link your Instagram Business or Creator account to a Facebook Page, then connect again.',
-};
 
 function OpenWhatsApp({ text, children }) {
     const number = process.env.WHATSAPP_PUBLIC_NUMBER;
@@ -33,13 +19,9 @@ function NewLink() {
         <Message title="Get a new link">
             <p>For your safety a link works once and only for 15 minutes. Send the word <b>link</b> in our WhatsApp chat and you get a new one.</p>
             <OpenWhatsApp text="link">Open WhatsApp</OpenWhatsApp>
-            <p>Started on our website? <Link href="/">Go on there</Link>, in the browser you used.</p>
         </Message>
     );
 }
-
-/** The platforms behind each login that went well. */
-const CONNECTED = { linkedin_connected: ['LinkedIn'], meta_connected: ['Instagram', 'Facebook'] };
 
 /**
  * The post is already waiting in the chat, so the page opens WhatsApp by itself after 2 seconds. A plain refresh tag works on old
@@ -89,20 +71,15 @@ async function content({ t: token, notice, connect, post }) {
     }
     const lead = await findLead((await cookies()).get(COOKIE)?.value);
     if (!lead) return <NewLink />;
-    const accounts = Object.hasOwn(CONNECTED, notice) ? CONNECTED[notice].filter((platform) => lead.connected.includes(platform)).map((platform) => ({ platform, account: lead.accounts[platform] })) : [];
-    const fromWebsite = isWebLead(lead.waId);
-    if (accounts.length && !fromWebsite) return <Connected accounts={accounts} />;
+    const accounts = newlyConnected(lead, notice);
+    if (accounts.length) return <Connected accounts={accounts} />;
     // Only what the page shows. The rest stays on the server.
-    const posts = shownPosts(lead.posts).map((post) => ({
-        idx: post.idx, platform: post.platform, text: postText(post.caption), hasImage: Boolean(post.preview_path),
-        status: post.status, scheduled_at: post.scheduled_at, url: post.platform_post_url,
-    }));
+    const posts = postsForPage(lead);
     return (
         <>
             <h1>{lead.name ? `Posts for ${lead.name}` : 'Your posts'}</h1>
-            {accounts.length > 0 && <p className="notice good" role="status">{connected(accounts)}</p>}
             {Object.hasOwn(NOTICES, notice) && <p className="notice" role="status">{NOTICES[notice]}</p>}
-            <LaunchPanel posts={posts} accounts={lead.accounts} now={new Date().getTime()} until={lead.until.getTime()} fromWebsite={fromWebsite} />
+            <LaunchPanel posts={posts} accounts={lead.accounts} now={new Date().getTime()} until={lead.until.getTime()} />
         </>
     );
 }

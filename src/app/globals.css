@@ -1,27 +1,17 @@
-/* The look of KontentGro's own pages (kontentgro.com/resources): plum ink, one logo-gradient line, Fraunces and Inter, blush bands. */
-:root {
-    color-scheme: light dark;
-    --bg: #fff; --card: #fff; --soft: #fbf3f7; --tint: #fbe6ef; --text: #1e1320; --muted: #5b4b57; --line: #eadce4; --brand: #930166; --on-brand: #fff; --pink: #c42a5c;
-    --ok: #067647; --bad: #b0124f; --grad: linear-gradient(90deg, #ff7a25, #e5426f, #930166);
-}
-@media (prefers-color-scheme: dark) {
-    :root { --bg: #150c13; --card: #1d1119; --soft: #24141f; --tint: #3a2533; --text: #f6ecf2; --muted: #bba9b5; --line: #3a2533; --brand: #f07ab8; --on-brand: #1e1320; --pink: #f28aa6; --ok: #6fd6a3; --bad: #ff9dbb; }
-}
-* { box-sizing: border-box; min-width: 0; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var(--body), system-ui, sans-serif; overflow-x: hidden; }
-body::before { content: ''; display: block; height: 8px; background: var(--grad); }
+:root { color-scheme: light; --text: #1b1f2a; --muted: #667085; --line: #e4e7ec; --brand: #4f35d2; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f5f6f8; color: var(--text); font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 main { max-width: 480px; margin: 0 auto; padding: 16px 16px 48px; }
 header { padding: 4px 0 12px; }
-h1, h2, h3 { margin: 0 0 12px; font-family: var(--title), Georgia, serif; font-weight: 700; line-height: 1.12; text-wrap: balance; }
-h1 { font-size: 28px; }
-h2 { font-size: 20px; }
+h1 { margin: 0 0 12px; font-size: 22px; line-height: 1.3; }
+h2 { margin: 0 0 12px; font-size: 17px; }
 p { margin: 0 0 12px; }
 a { color: var(--brand); }
-.card { margin-bottom: 16px; padding: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
+.card { margin-bottom: 16px; padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
 .card > :last-child { margin-bottom: 0; }
-.button { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; padding: 10px 26px; border: 0; border-radius: 999px; background: var(--brand); color: var(--on-brand); font: inherit; font-size: 17px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
-.button:disabled { opacity: .5; cursor: default; }
-.button.light { margin-top: 10px; background: none; color: var(--text); border: 1.5px solid var(--line); }
+.button { display: block; width: 100%; padding: 13px 16px; border: 0; border-radius: 10px; background: var(--brand); color: #fff; font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+.button:disabled { opacity: .6; cursor: default; }
+.button.light { margin-top: 10px; background: #fff; color: var(--brand); border: 1px solid var(--brand); }
 .later { margin: 16px 0 12px; }
 .platform { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-bottom: 12px; }
 .platform h2 { margin: 0; }
@@ -30,26 +20,24 @@ a { color: var(--brand); }
 .button + .muted { margin-top: 8px; }
 .popup { display: none; position: fixed; inset: 0; z-index: 1; padding: 16px; align-items: flex-end; justify-content: center; }
 .popup:target { display: flex; }
-.popup .shade { position: absolute; inset: 0; background: rgb(21 12 19 / 60%); }
+.popup .shade { position: absolute; inset: 0; background: rgb(16 24 40 / 55%); }
 .popup .card { position: relative; width: 100%; max-width: 448px; max-height: 100%; margin: 0; overflow-y: auto; }
 .cancel { display: block; padding: 8px; text-align: center; }
 .choices { margin: 0; padding: 0; list-style: none; }
-.choices button { display: block; width: 100%; min-height: 52px; margin-bottom: 10px; padding: 13px 16px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.choices button:hover { border-color: var(--brand); background: var(--soft); }
-.choices button:disabled { opacity: .5; cursor: default; }
-.choices span { display: block; font-weight: 400; }
-.preview { display: block; width: 100%; height: auto; margin-bottom: 12px; border-radius: 12px; background: var(--line); }
+.choices button { display: block; width: 100%; margin-bottom: 10px; padding: 12px 14px; border: 1px solid #c8cdd6; border-radius: 10px; background: #fff; color: var(--text); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.choices button:hover { border-color: var(--brand); }
+.choices span { display: block; }
+.preview { display: block; width: 100%; height: auto; margin-bottom: 12px; border-radius: 8px; background: var(--line); }
 details { margin-bottom: 12px; overflow-wrap: anywhere; }
 summary { font-weight: 600; cursor: pointer; }
 .more { display: block; color: var(--brand); font-size: 14px; font-weight: 400; text-decoration: underline; }
 details[open] .more { display: none; }
 .text { margin: 12px 0 0; white-space: pre-line; }
 label { display: block; font-size: 14px; color: var(--muted); }
-input:not([type='hidden']), textarea { display: block; width: 100%; min-height: 52px; margin-top: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; font-size: 16px; }
+input[type='datetime-local'] { display: block; width: 100%; margin-top: 4px; padding: 11px 12px; border: 1px solid #c8cdd6; border-radius: 10px; background: #fff; color: var(--text); font: inherit; }
 .muted { color: var(--muted); font-size: 14px; }
-.ok { color: var(--ok); }
-.bad { color: var(--bad); }
+.ok { color: #067647; }
+.bad { color: #b42318; }
 .busy { color: var(--brand); }
-.notice { padding: 12px 14px; border-radius: 12px; background: var(--tint); color: var(--bad); }
-.notice.good { background: var(--soft); color: var(--ok); }
-:focus-visible { outline: 3px solid var(--pink); outline-offset: 3px; }
+.notice { padding: 12px 14px; border-radius: 10px; background: #fef3f2; color: #b42318; }
+:focus-visible { outline: 3px solid #b9aef5; outline-offset: 2px; }
