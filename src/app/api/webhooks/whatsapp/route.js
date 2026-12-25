@@ -9,6 +9,7 @@ import {
 } from '@/lib/whatsapp/inbound.server';
 
 export const runtime = 'nodejs';
+export const maxDuration = 300; // Seconds, for the work after the answer. The most that Vercel's free plan allows.
 
 const logger = createLogger({ route: '/api/webhooks/whatsapp' });
 const MAX_BODY_BYTES = 1024 * 1024;

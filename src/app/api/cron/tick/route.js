@@ -9,6 +9,7 @@ import { safeEqual } from '@/lib/safe-equal';
 import { isAgentEnabled } from '@/lib/whatsapp/inbound.server';
 
 export const runtime = 'nodejs';
+export const maxDuration = 300; // Seconds, for the work after the answer. The most that Vercel's free plan allows.
 
 const logger = createLogger({ route: '/api/cron/tick' });
 const JOBS = { resumeCampaigns, publishDue, syncNotion, sendAdEvents, cleanUp };

@@ -61,11 +61,17 @@ One setting is ours: Claude Sonnet 5.5, the latest Sonnet that Merge offers, wri
 
 `src/lib/bot/bot.server.js` answers messages, one function per step (`brands.step`), and `messages.js` holds every sentence. A step changes only with a conditional update, so double taps and repeated deliveries do nothing. `src/lib/campaign/run-campaign.server.js` makes the posts in the background and saves every finished part, so a second run continues where the first one stopped.
 
-A crontab on the server must call this every 5 minutes. It publishes the posts that are due, retries a failed campaign once, picks up work from a server that was restarted, and does the jobs under "For the team" below:
+Something must call this every 5 minutes: a crontab on a server, or an outside cron service. It publishes the posts that are due, retries a failed campaign once, picks up work from a server that was restarted, and does the jobs under "For the team" below:
 
 ```
 */5 * * * * curl -fsS -X POST -H "Authorization: Bearer <CRON_SECRET>" https://<app>/api/cron/tick
 ```
+
+## Hosting on Vercel
+
+The test version runs on Vercel's free plan. Vercel has no lasting disk, so `src/lib/storage.server.js` keeps files in a private Vercel Blob store when one is connected, and in `STORAGE_DIR` everywhere else. The routes that work after their answer may run for 300 seconds, the most the free plan allows. What is not finished by then, the next cron call continues.
+
+The free plan's own cron runs only once a day, so an outside service such as cron-job.org sends the POST request from "The bot" every 5 minutes, with its `Authorization` header.
 
 ## Posting from the chat
 

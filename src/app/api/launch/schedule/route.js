@@ -5,6 +5,7 @@ import { backToPage, isOwnPage, leadFromRequest } from '@/lib/launch/session.ser
 import { publishCampaign } from '@/lib/publish/publish.server';
 
 export const runtime = 'nodejs';
+export const maxDuration = 300; // Seconds, for the work after the answer. The most that Vercel's free plan allows.
 
 /** Saves the times: { posts: [{ idx, at }] }, `at` in UTC or null for a post that goes out now. The plain Post now form sends only `idx` and gets the page back. */
 export async function POST(request) {

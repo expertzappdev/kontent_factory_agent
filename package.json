@@ -11,7 +11,7 @@
   ],
   "type": "module",
   "engines": {
-    "node": ">=20.9.0"
+    "node": ">=22"
   },
   "scripts": {
     "dev": "next dev",
@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "@ai-sdk/openai": "3.0.137",
+    "@vercel/blob": "3.0.1",
     "ai": "6.0.323",
     "axios": "1.21.0",
     "cheerio": "1.2.0",

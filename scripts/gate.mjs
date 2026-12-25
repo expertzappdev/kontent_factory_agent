@@ -9,7 +9,7 @@ import { parseEnv } from 'node:util';
 import { freshDatabase, startMysql } from '../tests/support/throwaway-mysql.mjs';
 import { APP_SECRET, PHONE_ID } from '../tests/support/whatsapp.mjs';
 
-const ALLOWED_PACKAGES = ['next', 'react', 'react-dom', 'mysql2', 'ai', '@ai-sdk/openai', 'openai', 'zod', 'sharp', 'cheerio', 'axios', 'eslint', 'eslint-config-next'];
+const ALLOWED_PACKAGES = ['next', 'react', 'react-dom', 'mysql2', 'ai', '@ai-sdk/openai', 'openai', 'zod', 'sharp', 'cheerio', 'axios', '@vercel/blob', 'eslint', 'eslint-config-next'];
 const ALLOWED_AT_ROOT = ['.env.example', '.gitignore', 'AGENTS.md', 'README.md', 'eslint.config.mjs', 'jsconfig.json', 'next.config.mjs', 'package-lock.json', 'package.json', 'scripts', 'sql', 'src', 'tests'];
 const SECRET = /EAA[A-Za-z0-9]{30,}|\b(?:sk|ntn|tvly|secret)[-_][A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY/;
 const LEFTOVER = /\bconsole\.log\b|\bdebugger\b|\b(?:TODO|FIXME|XXX)\b/;
