@@ -77,7 +77,7 @@ The free plan's own cron runs only once a day, so an outside service such as cro
 
 The homepage (`/`) is a second way in, without WhatsApp: email and website, the same questions, a waiting screen, and then `/launch` to connect, post and schedule. There is no second bot. `src/lib/funnel/funnel.server.js` hands every answer to `handleMessage`, and `src/app/funnel/funnel.js` shows the screen for the lead's step.
 
-A website lead has `web:` and a code made from the email address in `brands.wa_id`, so one email address gets one trial. The WhatsApp client never sends to such a lead; what the bot says goes to the page. `src/lib/funnel/exists.server.js` refuses temporary mailboxes, email domains that take no mail and websites that do not exist. Still, nobody proves that an email address is theirs, so a used address works only in the browser that started with it.
+A website lead has `web:` and a code made from the email address in `brands.wa_id`, so one email address gets one trial. The WhatsApp client never sends to such a lead; what the bot says goes to the page. `src/lib/funnel/exists.server.js` refuses temporary mailboxes, email domains that take no mail and websites that do not exist. It asks `dns.google`, which gets only the domain name. Still, nobody proves that an email address is theirs, so a used address works only in the browser that started with it.
 
 Every trial costs AI money, so one internet address can start 2 a day and the whole website 50 (`WEB_LEADS_PER_DAY`). The internet address is read from `x-real-ip`. Vercel sets it; on another server the proxy must.
 
