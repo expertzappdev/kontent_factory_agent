@@ -1,4 +1,5 @@
 import 'server-only';
+import { isWebLead, openReplies } from '@/lib/funnel/web-lead.server';
 import { createLogger } from '@/lib/logger';
 
 const logger = createLogger({ module: 'whatsapp-client' });
@@ -73,6 +74,10 @@ async function getWithRetry(url, { token, timeoutMs, action }) {
 }
 
 async function postMessage(body) {
+    if (isWebLead(body.to)) {
+        openReplies()?.push(body.text?.body ?? body.interactive?.body.text ?? '');
+        return { messageId: null };
+    }
     const { token, phoneNumberId, baseUrl } = getConfig();
     const response = await fetch(`${baseUrl}/${phoneNumberId}/messages`, {
         method: 'POST',

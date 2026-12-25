@@ -1,6 +1,7 @@
 import 'server-only';
 import { mixText } from '@/lib/campaign/platforms';
 import { db } from '@/lib/db';
+import { isWebLead } from '@/lib/funnel/web-lead.server';
 import { createLogger } from '@/lib/logger';
 
 const logger = createLogger({ area: 'notion' });
@@ -54,7 +55,7 @@ export function leadProperties(lead) {
     const posts = lead.posts_json ? JSON.parse(lead.posts_json) : [];
     const properties = {
         Name: { title: [{ text: { content: (lead.display_name || lead.name || 'WhatsApp lead').slice(0, MAX_TEXT) } }] },
-        WhatsApp: { phone_number: `+${lead.wa_id}` },
+        WhatsApp: { phone_number: isWebLead(lead.wa_id) ? null : `+${lead.wa_id}` },
         Email: { email: lead.email || null },
         Website: { url: lead.website_url || null },
         Brand: text(lead.name),

@@ -29,6 +29,9 @@ export function decrypt(sealed) {
 
 const signature = (purpose, body) => crypto.createHmac('sha256', key('LAUNCH_COOKIE_SECRET')).update(`${purpose}:${body}`).digest('base64url');
 
+/** A fixed code for a text, from which nobody without our key can find the text. */
+export const fingerprint = (text) => signature('fingerprint', text);
+
 /** A value that a browser can carry but not change. It works only for its own `purpose` and until `expires`. */
 export function sign(purpose, value, expires) {
     const body = Buffer.from(JSON.stringify({ value, expires: expires.getTime() })).toString('base64url');

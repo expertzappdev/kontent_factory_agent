@@ -83,7 +83,7 @@ function Actions({ post, account, inBrowser, value, onChange, limits, send, stat
 }
 
 /** The lead's posts, accounts and times. Everything about time waits for the browser, because only it knows the time zone. */
-export default function LaunchPanel({ posts, accounts, now, until }) {
+export default function LaunchPanel({ posts, accounts, now, until, fromWebsite }) {
     const router = useRouter();
     const connected = Object.keys(accounts);
     const inBrowser = useSyncExternalStore(never, () => true, () => false);
@@ -142,7 +142,7 @@ export default function LaunchPanel({ posts, accounts, now, until }) {
                 );
             })}
             {open.length > 0 && inBrowser && (
-                <p className="muted">Your trial ends on {toText(until)}. Posts can go live until then, and we send you a WhatsApp message each time. The small logo in the corner is only in this preview, not in your post.</p>
+                <p className="muted">Your trial ends on {toText(until)}. Posts can go live until then{fromWebsite ? ', and you see here when they are live' : ', and we send you a WhatsApp message each time'}. The small logo in the corner is only in this preview, not in your post.</p>
             )}
         </>
     );

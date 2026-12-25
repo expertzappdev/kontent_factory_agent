@@ -1,7 +1,9 @@
 import { cookies } from 'next/headers';
+import Link from 'next/link';
 import LaunchPanel from '@/app/launch/launch-panel';
 import { Message, Shell } from '@/app/launch/shell';
 import { connected } from '@/lib/bot/messages';
+import { isWebLead } from '@/lib/funnel/web-lead.server';
 import { isLinkValid } from '@/lib/launch/link.server';
 import { LOGIN } from '@/lib/launch/login';
 import { shownPosts } from '@/lib/launch/schedule';
@@ -31,6 +33,7 @@ function NewLink() {
         <Message title="Get a new link">
             <p>For your safety a link works once and only for 15 minutes. Send the word <b>link</b> in our WhatsApp chat and you get a new one.</p>
             <OpenWhatsApp text="link">Open WhatsApp</OpenWhatsApp>
+            <p>Started on our website? <Link href="/">Go on there</Link>, in the browser you used.</p>
         </Message>
     );
 }
@@ -87,7 +90,8 @@ async function content({ t: token, notice, connect, post }) {
     const lead = await findLead((await cookies()).get(COOKIE)?.value);
     if (!lead) return <NewLink />;
     const accounts = Object.hasOwn(CONNECTED, notice) ? CONNECTED[notice].filter((platform) => lead.connected.includes(platform)).map((platform) => ({ platform, account: lead.accounts[platform] })) : [];
-    if (accounts.length) return <Connected accounts={accounts} />;
+    const fromWebsite = isWebLead(lead.waId);
+    if (accounts.length && !fromWebsite) return <Connected accounts={accounts} />;
     // Only what the page shows. The rest stays on the server.
     const posts = shownPosts(lead.posts).map((post) => ({
         idx: post.idx, platform: post.platform, text: postText(post.caption), hasImage: Boolean(post.preview_path),
@@ -96,8 +100,9 @@ async function content({ t: token, notice, connect, post }) {
     return (
         <>
             <h1>{lead.name ? `Posts for ${lead.name}` : 'Your posts'}</h1>
+            {accounts.length > 0 && <p className="notice good" role="status">{connected(accounts)}</p>}
             {Object.hasOwn(NOTICES, notice) && <p className="notice" role="status">{NOTICES[notice]}</p>}
-            <LaunchPanel posts={posts} accounts={lead.accounts} now={new Date().getTime()} until={lead.until.getTime()} />
+            <LaunchPanel posts={posts} accounts={lead.accounts} now={new Date().getTime()} until={lead.until.getTime()} fromWebsite={fromWebsite} />
         </>
     );
 }

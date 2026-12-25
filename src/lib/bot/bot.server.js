@@ -39,7 +39,7 @@ async function move(lead, from, step, fields = {}) {
     return affectedRows > 0;
 }
 
-/** Long work goes on after the message is answered. A failure is logged and the lead is asked to try again. */
+/** Long work goes on after the message is answered. `forReply` marks work that ends with an answer, which the website waits for. A failure is logged and the lead is asked to try again. */
 function inBackground(lead, background, work) {
     background(async () => {
         try {
@@ -48,7 +48,7 @@ function inBackground(lead, background, work) {
             logger.error('Background work failed', { brandId: lead.id, error: error.message });
             await tellText(lead, say.TRY_LATER).catch((failure) => logger.warn('Reply failed', { brandId: lead.id, error: failure.message }));
         }
-    });
+    }, { forReply: true });
 }
 
 const WEBSITE_STEPS = ['awaiting_website', 'awaiting_description'];
@@ -180,8 +180,8 @@ async function takeTemplate(lead, message, background) {
     const name = `template-${String(message.timestamp || 0).padStart(10, '0')}-${Date.now()}-${message.mediaId}.png`;
     let template;
     try {
-        const { buffer } = await downloadMedia(message.mediaId);
-        template = await prepareTemplate(buffer);
+        // The website sends the picture itself, WhatsApp only its number.
+        template = await prepareTemplate(message.file ?? (await downloadMedia(message.mediaId)).buffer);
     } catch (error) {
         logger.warn('Template not usable', { brandId: lead.id, error: error.message });
         await askNextTemplate(lead, say.badTemplate);

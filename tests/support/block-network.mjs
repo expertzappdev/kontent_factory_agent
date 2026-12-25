@@ -1,7 +1,13 @@
 // Loaded into the built app by scripts/gate.mjs. No request leaves the computer: WhatsApp messages and LinkedIn posts are
 // written to a file, so are Notion rows and ad events, LinkedIn and Meta logins work, anything else fails.
+import dns from 'node:dns/promises';
 import fs from 'node:fs';
 import { metaReply } from './fake-meta.mjs';
+
+// Only acme.example is a registered name.
+const registered = (answer) => async (name) => { if (name === 'acme.example') return answer; throw Object.assign(new Error('No such name'), { code: 'ENOTFOUND' }); };
+dns.lookup = registered({ address: '203.0.113.9', family: 4 });
+dns.resolveMx = registered([{ exchange: 'mail.acme.example', priority: 1 }]);
 
 globalThis.fetch = async (input, init) => {
     const url = String(input?.url || input);
